@@ -28,7 +28,11 @@ export class EdgeScroller {
     this.MAX = 16;
     this.MAX_ZONE = 150;
 
-    this._onMove = (e) => { this.px = e.clientX; this.py = e.clientY; };
+    this._onMove = (e) => {
+      this.px = e.clientX;
+      this.py = e.pointerType === 'mouse' && this.raf != null ? e.clientY : null;
+    };
+    window.addEventListener('pointerdown', this._onMove, { passive: true });
     window.addEventListener('pointermove', this._onMove, { passive: true });
   }
 
@@ -41,6 +45,7 @@ export class EdgeScroller {
   stop() {
     if (this.raf != null) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this.py = null;
   }
 
   _tick = () => {
@@ -70,6 +75,7 @@ export class EdgeScroller {
 
   destroy() {
     this.stop();
+    window.removeEventListener('pointerdown', this._onMove);
     window.removeEventListener('pointermove', this._onMove);
   }
 }
