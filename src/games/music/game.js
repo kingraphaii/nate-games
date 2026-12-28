@@ -176,7 +176,7 @@ export default {
       clearMode();
       stage.innerHTML = `
         <div class="mz-menu">
-          <p class="big-prompt">Pick a music game! 🎶</p>
+          <p class="big-prompt">Pick a music game!</p>
           <div class="mz-cards" id="mz-cards"></div>
         </div>`;
       const cards = stage.querySelector('#mz-cards');
@@ -206,11 +206,11 @@ export default {
 // Menu definition wires each card to its mode starter.
 const MENU = [
   { id: 'band', emoji: '🥁', name: 'Make a Band', color: '#ff5d5d',
-    blurb: 'Tap friends to add drums, bass & a tune', start: startBand },
+    blurb: 'Choose your instruments.', start: startBand },
   { id: 'song', emoji: '🎵', name: 'Play a Song', color: '#48a9ff',
-    blurb: 'Follow the lights to play real songs', start: startSong },
+    blurb: 'Tap the keys that light up.', start: startSong },
   { id: 'dance', emoji: '🪩', name: 'Dance Party', color: '#9b6bff',
-    blurb: 'Tap anywhere to fill the screen with singers', start: startDance },
+    blurb: 'Add dancers to the stage.', start: startDance },
 ];
 
 /** A reusable "◀ Back" pill that returns to the mode menu. */
@@ -245,14 +245,19 @@ function startBand(stage, ctx, onBack) {
 
   const prompt = document.createElement('p');
   prompt.className = 'big-prompt';
-  prompt.textContent = 'Tap friends to play together! 🥁';
+  prompt.textContent = 'Tap an instrument!';
   mode.appendChild(prompt);
 
-  // A small pulsing heart-beat so the tempo is visible even with nothing on.
   const beat = document.createElement('div');
   beat.className = 'mz-beat';
-  beat.innerHTML = '🎵';
-  mode.appendChild(beat);
+  beat.setAttribute('aria-hidden', 'true');
+  beat.innerHTML = '<span></span>'.repeat(4);
+  bar.appendChild(beat);
+
+  const pause = document.createElement('button');
+  pause.className = 'mz-pause';
+  pause.textContent = 'Ⅱ Pause';
+  bar.appendChild(pause);
 
   const band = document.createElement('div');
   band.className = 'mz-band';
@@ -264,6 +269,7 @@ function startBand(stage, ctx, onBack) {
     el.className = 'mz-friend pop-in' + (def.on ? ' is-on' : '');
     el.style.setProperty('--friend-color', def.color);
     el.setAttribute('aria-label', def.name);
+    el.setAttribute('aria-pressed', String(def.on));
     el.innerHTML = `
       <span class="mz-friend-emoji">${def.emoji}</span>
       <span class="mz-friend-name">${def.name}</span>`;
@@ -272,6 +278,7 @@ function startBand(stage, ctx, onBack) {
       a.unlock();
       layer.active = !layer.active;
       el.classList.toggle('is-on', layer.active);
+      el.setAttribute('aria-pressed', String(layer.active));
       a.pop({ pitch: layer.active ? 1.3 : 0.7 });
       bounce(el);
       ctx.tap?.();
@@ -281,14 +288,29 @@ function startBand(stage, ctx, onBack) {
   });
 
   const transport = makeTransport((step) => {
-    if (ON_BEAT(step)) bounce(beat);
+    if (step % 2 === 0) {
+      beat.querySelector('.lit')?.classList.remove('lit');
+      beat.children[(step / 2) % 4].classList.add('lit');
+    }
     for (const layer of layers) {
       if (!layer.active) continue;
       const hit = layer.def.trigger(a, step);
-      if (hit) bounce(layer.el);
+      if (hit) bounce(layer.el.firstElementChild);
     }
   });
   transport.start();
+
+  let paused = false;
+  pause.addEventListener('click', () => {
+    paused = !paused;
+    pause.textContent = paused ? '▶ Play' : 'Ⅱ Pause';
+    if (paused) {
+      transport.stop();
+      beat.querySelector('.lit')?.classList.remove('lit');
+    } else {
+      transport.start();
+    }
+  });
 
   return () => transport.stop();
 }
@@ -308,7 +330,6 @@ function startSong(stage, ctx, onBack) {
   bar.appendChild(picker);
   const listenBtn = document.createElement('button');
   listenBtn.className = 'mz-listen';
-  listenBtn.innerHTML = '👂 Listen';
   bar.appendChild(listenBtn);
   mode.appendChild(bar);
 
@@ -348,18 +369,28 @@ function startSong(stage, ctx, onBack) {
   SONGS.forEach((song, i) => {
     const chip = document.createElement('button');
     chip.className = 'mz-song-chip';
-    chip.innerHTML = `${song.emoji} ${song.name.split(' ')[0]}`;
+    chip.innerHTML = `${song.emoji} <span>${song.name.split(' ')[0]}</span>`;
+    chip.setAttribute('aria-label', song.name);
     chip.title = song.name;
     chip.addEventListener('click', () => { a.pop(); selectSong(i, true); });
     picker.appendChild(chip);
   });
 
+  function stopPlayback() {
+    timers.forEach(clearTimeout);
+    timers.length = 0;
+    demoing = false;
+    listenBtn.textContent = '👂 Listen';
+  }
+
   function selectSong(i, announce) {
+    stopPlayback();
     songIdx = i;
     noteIdx = 0;
-    demoing = false;
-    picker.querySelectorAll('.mz-song-chip').forEach((c, j) =>
-      c.classList.toggle('is-active', j === i));
+    picker.querySelectorAll('.mz-song-chip').forEach((c, j) => {
+      c.classList.toggle('is-active', j === i);
+      c.setAttribute('aria-pressed', String(j === i));
+    });
     renderProgress();
     updateHighlight();
     if (announce) ctx.speak(SONGS[i].name, { rate: 0.9 });
@@ -380,7 +411,7 @@ function startSong(stage, ctx, onBack) {
     const song = SONGS[songIdx];
     if (noteIdx < song.notes.length) {
       keyEls[song.notes[noteIdx]]?.classList.add('is-next');
-      prompt.textContent = 'Tap the glowing key! ✨';
+      prompt.textContent = 'Tap the key with the star!';
     }
   }
 
@@ -416,25 +447,39 @@ function startSong(stage, ctx, onBack) {
   // "Listen" plays the tune and lights each key in time, then hands back over.
   listenBtn.addEventListener('click', () => {
     a.unlock();
+    if (demoing) {
+      stopPlayback();
+      updateHighlight();
+      return;
+    }
     const song = SONGS[songIdx];
+    stopPlayback();
+    if (noteIdx === song.notes.length) {
+      noteIdx = 0;
+      renderProgress();
+    }
     demoing = true;
+    listenBtn.textContent = '■ Stop';
     Object.values(keyEls).forEach((el) => el.classList.remove('is-next'));
     prompt.textContent = `👂 Listen to ${song.name}…`;
     const dur = 0.34, gapS = 0.06, stepMs = (dur + gapS) * 1000;
-    a.melody(song.notes.map((n) => [n, dur]), { type: 'triangle', volume: 0.4, gap: gapS });
+    // Create each note on its timer so Stop, Back and song changes cancel the rest.
     song.notes.forEach((n, i) => {
       timers.push(setTimeout(() => {
+        a.note(n, { duration: dur, type: 'triangle', volume: 0.4 });
+        keyboard.querySelector('.is-next')?.classList.remove('is-next');
         const el = keyEls[n];
-        if (el) bounce(el);
+        el.classList.add('is-next');
+        bounce(el);
       }, i * stepMs));
     });
-    timers.push(setTimeout(() => { demoing = false; updateHighlight(); }, song.notes.length * stepMs));
+    timers.push(setTimeout(() => { stopPlayback(); updateHighlight(); }, song.notes.length * stepMs));
   });
 
   selectSong(0, false);
 
   return () => {
-    timers.forEach(clearTimeout);
+    stopPlayback();
     disposers.forEach((d) => d());
   };
 }
@@ -450,15 +495,27 @@ function startDance(stage, ctx, onBack) {
   const { bar } = backBar(onBack, a);
   const hint = document.createElement('span');
   hint.className = 'mz-hint';
-  hint.textContent = 'Tap anywhere to add a dancer! 🪩';
+  hint.textContent = 'Tap to add a dancer!';
   bar.appendChild(hint);
+  const clear = document.createElement('button');
+  clear.className = 'mz-clear';
+  clear.textContent = '↺ Clear';
+  bar.appendChild(clear);
   mode.appendChild(bar);
 
-  const floor = document.createElement('div');
+  const floor = document.createElement('button');
   floor.className = 'mz-floor';
+  floor.setAttribute('aria-label', 'Add a dancer');
   mode.appendChild(floor);
 
   const dancers = [];
+  let nextPhase = 0;
+  clear.addEventListener('click', () => {
+    a.pop();
+    dancers.length = 0;
+    nextPhase = 0;
+    floor.replaceChildren();
+  });
 
   function spawn(clientX, clientY) {
     a.unlock();
@@ -471,14 +528,14 @@ function startDance(stage, ctx, onBack) {
       old.el.remove();
     }
     const note = ctx.pick(DANCE_SCALE);
-    const el = document.createElement('div');
-    el.className = 'mz-dancer pop-in';
+    const el = document.createElement('span');
+    el.className = 'mz-dancer';
     el.textContent = ctx.pick(DANCE_FACES);
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    el.style.left = `clamp(.65em, ${x / rect.width * 100}%, 100% - .65em)`;
+    el.style.top = `clamp(.65em, ${y / rect.height * 100}%, 100% - .65em)`;
     floor.appendChild(el);
     // phase spreads singers across the bar so notes don't all stack up.
-    dancers.push({ el, note, phase: dancers.length % 4 });
+    dancers.push({ el, note, phase: nextPhase++ % 4 });
     a.note(note, { duration: 0.4, type: 'triangle', volume: 0.4 });
     bounce(el);
     ctx.confetti(clientX, clientY, { count: 10 });
@@ -486,8 +543,12 @@ function startDance(stage, ctx, onBack) {
   }
 
   // Tapping the floor adds a dancer; the back button (in the bar) is separate.
-  const onPointer = (e) => spawn(e.clientX, e.clientY);
-  floor.addEventListener('pointerdown', onPointer);
+  floor.addEventListener('pointerdown', e => spawn(e.clientX, e.clientY));
+  floor.addEventListener('click', e => {
+    if (e.detail !== 0) return; // Keyboard and assistive input.
+    const r = floor.getBoundingClientRect();
+    spawn(r.left + r.width * Math.random(), r.top + r.height * Math.random());
+  });
 
   // A gentle backing groove plays the whole time; dancers sing on their phase.
   const transport = makeTransport((step) => {
@@ -502,10 +563,7 @@ function startDance(stage, ctx, onBack) {
   });
   transport.start();
 
-  return () => {
-    transport.stop();
-    floor.removeEventListener('pointerdown', onPointer);
-  };
+  return () => transport.stop();
 }
 
 // ===========================================================================
@@ -516,95 +574,135 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'music-styles';
   css.textContent = `
-    .mz { height:100%; }
-    .mz-stage { height:100%; }
+    .mz, .mz-stage { height:100%; }
+    .mz-stage { container-type:size; }
     .mz-mode, .mz-menu { height:100%; display:flex; flex-direction:column;
-      align-items:center; gap:12px; padding:12px 16px; }
-    .mz-menu { justify-content:center; }
+      align-items:center; gap:clamp(8px,3cqh,24px); padding:clamp(10px,3cqmin,24px);
+      overflow-y:auto; touch-action:pan-y; }
+    .mz .big-prompt { margin:0; padding:0; line-height:1.1; font-size:clamp(1.15rem,5cqmin,2.1rem); }
+    .mz-menu { justify-content:safe center; }
+    .mz button { cursor:pointer; font-family:var(--font); font-weight:800; border:none;
+      color:#22385f; transition:transform .14s ease; }
+    @media (hover:hover) { .mz button:not(.mz-floor):hover { transform:translateY(-3px); } }
+    .mz button:not(.mz-floor):active { transform:scale(.96); }
 
-    /* ---- Top bar (back + per-mode controls) ---- */
-    .mz-topbar { width:100%; max-width:760px; display:flex; align-items:center;
-      flex-wrap:wrap; gap:10px; }
-    .mz-back { padding:9px 18px; border:none; border-radius:999px; background:var(--surface);
-      color:var(--text); font-family:var(--font); font-size:1.05rem; font-weight:800;
-      cursor:pointer; box-shadow:var(--shadow); }
-    .mz-back:hover { transform:scale(1.05); } .mz-back:active { transform:scale(0.95); }
+    /* Controls */
+    .mz-topbar { width:100%; max-width:900px; display:flex; align-items:center;
+      justify-content:space-between; gap:6px; }
+    .mz-topbar button { padding:5px clamp(10px,2cqw,18px); border-radius:999px; background:white;
+      min-height:44px; font-size:clamp(.9rem,2.8cqw,1.1rem); white-space:nowrap; box-shadow:0 4px #30537d33; }
+    .mz-topbar :is(.mz-pause,.mz-clear,.mz-listen,.is-active) { background:#ffe16b; box-shadow:0 4px #e9a22b; }
 
-    /* ---- Mode menu cards ---- */
-    .mz-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));
-      gap:18px; width:100%; max-width:760px; }
-    .mz-card { display:flex; flex-direction:column; align-items:center; gap:6px;
-      padding:24px 16px; border:none; border-radius:var(--radius); cursor:pointer;
-      background:linear-gradient(160deg, var(--card-color), color-mix(in srgb, var(--card-color) 60%, #000 10%));
-      color:#fff; font-family:var(--font); box-shadow:var(--shadow);
-      transition:transform .12s ease, box-shadow .12s ease; }
-    .mz-card:hover { transform:translateY(-6px) scale(1.03); box-shadow:0 18px 40px rgba(0,0,0,0.3); }
-    .mz-card:active { transform:scale(0.96); }
-    .mz-card-emoji { font-size:clamp(3rem, 9vw, 4rem); line-height:1; }
-    .mz-card-name { font-size:clamp(1.2rem, 3.4vw, 1.6rem); font-weight:800;
-      text-shadow:0 2px 4px rgba(0,0,0,0.25); }
-    .mz-card-blurb { font-size:0.95rem; opacity:0.95; text-align:center; }
+    /* Three toy stages */
+    .mz-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,2cqw,22px);
+      width:100%; max-width:910px; }
+    .mz .mz-card { display:flex; flex-direction:column; align-items:center; gap:6px; position:relative;
+      padding:0 0 16px; border:5px solid white; border-radius:26px; overflow:hidden;
+      background:white; box-shadow:0 6px #36557530,0 8px 20px #26415c23; }
+    .mz-card-emoji { position:relative; width:100%; display:grid; place-items:center; line-height:1;
+      font-size:clamp(3rem,13cqmin,6.8rem); height:clamp(92px,32cqmin,190px); border-radius:20px;
+      background:radial-gradient(ellipse at bottom,#fffc,transparent 80%),
+        repeating-conic-gradient(from -5deg at 50% 95%,#fff2 0 10deg,transparent 10deg 20deg),var(--card-color); }
+    .mz-card-emoji::before, .mz-card-emoji::after { content:'♫'; position:absolute; top:15%; left:10%;
+      font-size:.33em; color:white; text-shadow:0 2px #21366433; transform:rotate(-12deg); }
+    .mz-card-emoji::after { content:'♪'; top:52%; left:auto; right:11%; transform:rotate(15deg); }
+    .mz-card-name { font-size:clamp(1.2rem,3.5cqw,1.7rem); }
+    .mz-card-blurb { font-size:clamp(.9rem,1.9cqw,1.04rem); font-weight:600; color:#415674; padding:0 6px; }
+    @container (width < 540px) and (height > 355px) {
+      .mz-cards { grid-template-columns:1fr; }
+      .mz .mz-card { display:grid; grid-template-columns:32% 1fr; padding:0; text-align:left;
+        column-gap:12px; row-gap:0; }
+      .mz-card-emoji { grid-row:1/3; height:clamp(72px,21cqh,160px); font-size:min(16cqw,16cqh,4.5rem); }
+      .mz-card-name { align-self:end; font-size:clamp(1.15rem,5.5cqw,1.5rem); }
+      .mz-card-blurb { align-self:start; padding:0 6px 0 0; }
+    }
 
-    /* ---- Shared bounce on a beat hit ---- */
-    .mz-hit { animation:mzHit 0.22s ease; }
-    @keyframes mzHit { 0%{transform:scale(0.88)} 45%{transform:scale(1.12)} 100%{transform:scale(1)} }
+    /* Band */
+    .mz-beat { display:flex; gap:5px; }
+    .mz-beat span { width:clamp(12px,3cqw,26px); aspect-ratio:1; border-radius:50%;
+      background:#32507855; border:2px solid white; }
+    .mz-beat .lit { background:#ffbd21; box-shadow:0 0 8px #ffae00; }
+    .mz-band-mode .big-prompt { margin-top:auto; }
+    .mz-band { display:flex; flex-wrap:wrap; justify-content:center; gap:clamp(10px,2cqmin,20px);
+      width:100%; max-width:930px; margin-bottom:auto; }
+    .mz .mz-friend { display:flex; flex-direction:column; align-items:center; justify-content:center;
+      gap:6px; width:18%; padding:0; aspect-ratio:4/5; border:4px solid white; border-radius:22px;
+      box-shadow:0 5px #25427538; background:#e3ecf4; }
+    .mz .mz-friend.is-on { background:linear-gradient(#fff9,transparent),var(--friend-color); }
+    .mz-friend-emoji { font-size:clamp(2.5rem,9cqw,5.4rem); line-height:1; filter:grayscale(.85); }
+    .is-on .mz-friend-emoji { filter:drop-shadow(0 4px 2px #18345233); }
+    .mz-friend-name { font-size:clamp(.9rem,2.8cqw,1.2rem); background:#fffd; border-radius:20px; padding:1px 7px; }
+    .mz-friend-name::before { content:'+'; padding-right:3px; }
+    .is-on .mz-friend-name::before { content:'✓'; color:#087454; }
+    @container (width < 540px) and (height > 355px) {
+      .mz .mz-friend { width:min(44%,max(90px,22cqh)); aspect-ratio:1.12; gap:4px; }
+      .mz-friend-emoji { font-size:min(16cqw,11cqh); }
+    }
 
-    /* ---- Band ---- */
-    .mz-beat { font-size:2rem; }
-    .mz-band { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
-      gap:16px; width:100%; max-width:720px; margin-top:4px; }
-    .mz-friend { display:flex; flex-direction:column; align-items:center; gap:6px;
-      aspect-ratio:1; min-height:120px; border:none; border-radius:24px; cursor:pointer;
-      font-family:var(--font); color:#fff; box-shadow:var(--shadow);
-      background:#9aa0b5; filter:grayscale(0.7) brightness(0.85); opacity:0.7;
-      transition:transform .12s ease, filter .2s ease, opacity .2s ease; }
-    .mz-friend.is-on { background:var(--friend-color); filter:none; opacity:1; }
-    .mz-friend:hover { transform:translateY(-5px) scale(1.04); }
-    .mz-friend:active { transform:scale(0.94); }
-    .mz-friend-emoji { font-size:clamp(2.6rem, 8vw, 3.4rem); line-height:1; }
-    .mz-friend-name { font-size:clamp(1rem, 3vw, 1.3rem); font-weight:800;
-      text-shadow:0 2px 4px rgba(0,0,0,0.25); }
+    /* Song */
+    .mz-songs { display:flex; gap:6px; }
+    .mz-song-mode .big-prompt { margin-top:auto; }
+    .mz-progress { display:flex; gap:clamp(3px,1.4cqw,8px); justify-content:center; }
+    .mz-dot { width:clamp(10px,3cqw,15px); aspect-ratio:1; border-radius:50%;
+      background:#7698b356; transition:background .2s ease, transform .2s ease; }
+    .mz-dot.is-done { background:#00bd91; transform:scale(1.15); }
+    .mz-keyboard { display:flex; gap:clamp(3px,1cqw,10px); width:100%; max-width:820px;
+      flex:1; min-height:84px; max-height:400px; padding-bottom:10px; margin-bottom:auto; }
+    .mz .mz-key { position:relative; flex:1; min-width:0; border-radius:18px;
+      display:flex; align-items:flex-end; justify-content:center; padding:0 0 10px;
+      box-shadow:inset 0 3px #ffffff80,0 7px color-mix(in srgb,var(--key-color),#1e244a 36%);
+      background:linear-gradient(#fffa,transparent 62%),var(--key-color); }
+    .mz-key-label { font-size:clamp(1.1rem,4cqw,2rem); background:#fff; border-radius:50%;
+      width:1.6em; line-height:1.6; }
+    .mz-key.is-next { outline:4px solid #273960; outline-offset:-4px; }
+    .mz-key.is-next::before { position:absolute; content:'★'; top:10%; line-height:1;
+      font-size:clamp(1.65rem,8cqw,4rem); color:#ffe660; -webkit-text-stroke:2px #26365a;
+      animation:mzGlow .9s ease-in-out infinite; }
+    @keyframes mzGlow { 50% { transform:translateY(10%) scale(1.07); } }
+    @container (width < 650px) {
+      .mz-song-chip span { display:none; }
+      .mz-topbar .mz-song-chip { width:44px; padding:0; font-size:1.4rem; }
+    }
+    @container (width < 360px) {
+      .mz-song-mode .mz-topbar { flex-wrap:wrap; }
+      .mz-songs { order:1; width:100%; justify-content:center; }
+    }
 
-    /* ---- Song / keyboard ---- */
-    .mz-songs { display:flex; gap:8px; flex-wrap:wrap; flex:1; }
-    .mz-song-chip, .mz-listen { padding:8px 14px; border:none; border-radius:999px;
-      background:var(--surface); color:var(--text); font-family:var(--font);
-      font-size:1rem; font-weight:800; cursor:pointer; box-shadow:var(--shadow); }
-    .mz-song-chip.is-active { background:var(--accent); }
-    .mz-song-chip:hover, .mz-listen:hover { transform:scale(1.05); }
-    .mz-song-chip:active, .mz-listen:active { transform:scale(0.95); }
-
-    .mz-progress { display:flex; gap:7px; flex-wrap:wrap; justify-content:center;
-      max-width:560px; min-height:16px; }
-    .mz-dot { width:14px; height:14px; border-radius:50%; background:rgba(0,0,0,0.18);
-      transition:background .2s ease, transform .2s ease; }
-    .mz-dot.is-done { background:var(--accent); transform:scale(1.15); }
-
-    .mz-keyboard { display:flex; gap:10px; width:100%; max-width:720px; flex:1;
-      align-items:stretch; padding-bottom:8px; }
-    .mz-key { position:relative; flex:1; min-width:0; border:none; border-radius:18px;
-      cursor:pointer; color:#fff; font-family:var(--font); box-shadow:var(--shadow);
-      background:var(--key-color); display:flex; align-items:flex-end; justify-content:center;
-      padding-bottom:14px; transition:transform .1s ease; }
-    .mz-key:hover { transform:translateY(-4px); } .mz-key:active { transform:scale(0.96); }
-    .mz-key-label { font-size:clamp(1.2rem, 4vw, 2rem); font-weight:800;
-      text-shadow:0 2px 4px rgba(0,0,0,0.3); }
-    /* The key you should tap next: glow + gentle wiggle. */
-    .mz-key.is-next { animation:mzGlow 1s ease-in-out infinite; outline:4px solid #fff;
-      outline-offset:-4px; }
-    @keyframes mzGlow { 0%,100%{transform:translateY(0); filter:brightness(1)}
-      50%{transform:translateY(-8px); filter:brightness(1.4)} }
-
-    /* ---- Dance floor ---- */
-    .mz-hint { font-size:1.1rem; font-weight:800; color:var(--text); }
-    .mz-floor { position:relative; flex:1; width:100%; max-width:900px; border-radius:24px;
-      background:rgba(255,255,255,0.10); box-shadow:inset 0 0 0 3px rgba(255,255,255,0.18);
-      overflow:hidden; touch-action:none; cursor:pointer; }
-    .mz-dancer { position:absolute; transform:translate(-50%,-50%); font-size:clamp(2.4rem,7vw,3.4rem);
-      pointer-events:none; line-height:1; filter:drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
-
-    @media (prefers-reduced-motion: reduce) {
-      .mz-hit, .mz-key.is-next { animation:none !important; }
+    /* Dance floor */
+    .mz-hint { font-size:clamp(.9rem,3cqw,1.2rem); font-weight:800; text-align:center; }
+    .mz .mz-floor { position:relative; flex:1; width:100%; max-width:900px; border-radius:24px;
+      overflow:hidden; touch-action:none; border:4px solid white; box-shadow:0 6px #31507842;
+      background:
+        radial-gradient(circle at 18% 24%,white 0 1px,transparent 2px) 0 0/81px 75px,
+        radial-gradient(circle at 63% 52%,#ffe581 0 2px,transparent 3px) 0 0/136px 103px,
+        conic-gradient(from 134deg at 12% 0,#ff82ec77,transparent 40deg 360deg),
+        conic-gradient(from 186deg at 88% 0,#72ffff77,transparent 40deg 360deg),
+        linear-gradient(#182559,#773cab 67%,#314580); }
+    .mz-floor::after { content:'🪩'; position:absolute; top:0; left:50%; translate:-50%;
+      font-size:min(14cqmin,6.5rem); line-height:1; padding-top:.42em; pointer-events:none;
+      background:linear-gradient(white,white) center top / 2px .55em no-repeat;
+      filter:drop-shadow(0 0 .25em #c3ffffba); }
+    .mz-floor:not(:empty)::after { opacity:.4; }
+    .mz-floor::before { content:''; position:absolute; inset:66% -50% -12%;
+      background:repeating-conic-gradient(#81efff88 0 25%,#f89cff99 25% 50%) 50% 0/120px 80px;
+      transform:perspective(150px) rotateX(24deg); }
+    .mz-dancer { position:absolute; z-index:1; translate:-50% -50%; font-size:clamp(2.4rem,8cqw,4.5rem);
+      pointer-events:none; line-height:1; filter:drop-shadow(0 6px 3px #16133666); }
+    .mz-hit { animation:mzHit .22s ease; }
+    @keyframes mzHit { 0% { transform:scale(.88); } 45% { transform:scale(1.1); } }
+    @container (height <= 355px) {
+      .mz-mode, .mz-menu { gap:10px; }
+      .mz-card-blurb { display:none; }
+      .mz-card-emoji { height:31cqh; }
+      .mz .mz-card { padding-bottom:4px; }
+      .mz .mz-friend { aspect-ratio:auto; height:clamp(80px,42cqh,130px); gap:3px; }
+      .mz-friend-emoji { font-size:18cqh; }
+      .mz .mz-key { padding-bottom:5px; }
+      .mz-key-label { font-size:1rem; }
+      .mz-key.is-next::before { font-size:14cqh; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .mz-hit, .mz-key.is-next::before { animation:none !important; }
     }
   `;
   document.head.appendChild(css);
