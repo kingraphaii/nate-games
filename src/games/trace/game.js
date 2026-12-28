@@ -13,7 +13,6 @@
  *
  * Teaches: smooth pointer tracking and following a path — the skill between
  * "click a target" (Bubble Pop) and full drag-and-drop.
- * Built the same shape as the Animal Friends REFERENCE game.
  */
 
 // Rising scale — one note per dot reached, so a finished shape plays a melody.
@@ -23,8 +22,7 @@ const SCALE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5',
 const PRAISE = ['You did it!', 'Beautiful!', 'Great tracing!', 'Wow, perfect!', 'Nice job!'];
 
 // ---- Path makers -----------------------------------------------------------
-// All points are normalized 0..1 inside a centered square play region, so every
-// shape stays crisp and round on any screen size.
+// Normalized coordinates let the same path fit a phone or a desktop.
 
 /** n evenly spaced points along a straight line from (x1,y1) to (x2,y2). */
 function linePts(x1, y1, x2, y2, n) {
@@ -65,7 +63,7 @@ function joinPts(...segs) {
 const SHAPES = [
   { name: 'line', emoji: '➖', points: linePts(0.12, 0.5, 0.88, 0.5, 7) },
   // Rainbow arch: top half-circle, left to right.
-  { name: 'rainbow', emoji: '🌈', points: arcPts(0.5, 0.66, 0.38, Math.PI, 0, 9) },
+  { name: 'rainbow', emoji: '🌈', points: arcPts(0.5, 0.66, 0.38, Math.PI, 2 * Math.PI, 9) },
   // Zig-zag mountains.
   {
     name: 'zig-zag', emoji: '⚡',
@@ -97,8 +95,6 @@ const SHAPES = [
   },
 ];
 
-const PAD = 0.86; // fraction of the square region the shape fills (leaves a margin)
-
 export default {
   id: 'trace',
   title: 'Trace Trails',
@@ -111,9 +107,20 @@ export default {
 
     root.innerHTML = `
       <div class="trace">
-        <div class="trace-hud">✏️ Trace the <span id="trace-name">…</span>!</div>
+        <div class="trace-hud">
+          <button class="trace-repeat" aria-label="Repeat the instruction">🔊</button>
+          <span>Trace the <span id="trace-name">…</span></span>
+          <button class="trace-next" aria-label="Next shape">➜</button>
+        </div>
         <div class="trace-stage" id="trace-stage">
           <svg class="trace-svg" id="trace-svg" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="trace-rainbow" gradientUnits="userSpaceOnUse" x1="10%" x2="90%">
+                <stop offset="0" stop-color="#fa5467"/><stop offset=".26" stop-color="#ffa81d"/>
+                <stop offset=".5" stop-color="#34cb95"/><stop offset=".74" stop-color="#0093ed"/>
+                <stop offset="1" stop-color="#9259e8"/>
+              </linearGradient>
+            </defs>
             <polyline class="trace-guide" id="trace-guide" points=""></polyline>
             <polyline class="trace-trail" id="trace-trail" points=""></polyline>
           </svg>
@@ -135,7 +142,10 @@ export default {
     let dots = [];        // [{ el, nx, ny, cx, cy }] — cx/cy are px centers
     let next = 0;         // index of the next dot to reach
     let done = false;     // current shape finished, waiting to advance
+    let previous = null;
     let radius = 40;      // hit radius in px (recomputed on layout)
+    const skip = root.querySelector('.trace-next');
+    const repeat = root.querySelector('.trace-repeat');
     const timers = new Set();
 
     const later = (fn, ms) => {
@@ -146,6 +156,8 @@ export default {
 
     /** Build the DOM for one shape and lay it out. */
     function loadShape(s) {
+      previous = null;
+      skip.disabled = repeat.disabled = false;
       next = 0;
       done = false;
       nameEl.textContent = s.name;
@@ -170,14 +182,19 @@ export default {
       const r = stage.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
 
-      // Center a square region inside the stage so shapes never distort.
-      const side = Math.min(r.width, r.height) * PAD;
-      const ox = (r.width - side) / 2;
+      previous = null;
+      // A line can span the whole board, but a circle must stay round.
+      const shape = order[shapeIdx].name;
+      const side = Math.min(r.width, r.height * (shape === 'rainbow' ? 1.75 : 1.12));
+      const span = ['line', 'zig-zag'].includes(shape) ? r.width : side;
+      const ox = (r.width - span) / 2;
       const oy = (r.height - side) / 2;
-      radius = Math.max(34, side * 0.075);
+      const diameter = Math.min(64, .12 * span, .3 * r.height);
+      stage.style.setProperty('--dot', `${diameter}px`);
+      radius = Math.max(22, diameter * .68);
 
       for (const d of dots) {
-        d.cx = ox + d.nx * side;
+        d.cx = ox + d.nx * span;
         d.cy = oy + d.ny * side;
         d.el.style.transform = `translate(${d.cx}px, ${d.cy}px)`;
       }
@@ -185,19 +202,34 @@ export default {
       // SVG shares the stage's pixel coordinate space.
       svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
       guide.setAttribute('points', dots.map((d) => `${d.cx},${d.cy}`).join(' '));
-      // Redraw the trail through everything reached so far.
-      trail.setAttribute('points', dots.slice(0, next).map((d) => `${d.cx},${d.cy}`).join(' '));
+      redraw();
     }
 
-    /** Pointer moved — if it's over the next dot, advance. */
+    function redraw() {
+      const visited = dots.slice(0, next);
+      if (done && ['circle', 'square', 'triangle'].includes(order[shapeIdx].name)) visited.push(dots[0]);
+      trail.setAttribute('points', visited.map(p => `${p.cx},${p.cy}`).join(' '));
+    }
+
+    // Test the whole stroke. Even quick swipes must visit each dot in order.
     function onMove(e) {
-      if (done || !dots.length) return;
+      if (done || !e.isPrimary) return;
       const r = stage.getBoundingClientRect();
-      const px = e.clientX - r.left;
-      const py = e.clientY - r.top;
-      const d = dots[next];
-      if (Math.hypot(px - d.cx, py - d.cy) > radius) return;
-      reach();
+      const point = { x: e.clientX - r.left, y: e.clientY - r.top };
+      const start = previous && e.type === 'pointermove' ? previous : point;
+      previous = point;
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      const lengthSq = dx * dx + dy * dy;
+      let last = -1;
+      while (!done) {
+        const x = dots[next].cx - start.x;
+        const y = dots[next].cy - start.y;
+        const t = lengthSq ? Math.max(0, Math.min(1, (x * dx + y * dy) / lengthSq)) : 0;
+        if (t <= last || Math.hypot(x - dx * t, y - dy * t) > radius) break;
+        reach();
+        last = t;
+      }
     }
 
     /** Mark the next dot as reached, grow the trail, play the rising note. */
@@ -207,7 +239,7 @@ export default {
       d.el.classList.add('is-done');
       next += 1;
 
-      trail.setAttribute('points', dots.slice(0, next).map((p) => `${p.cx},${p.cy}`).join(' '));
+      redraw();
       ctx.audio.note(SCALE[(next - 1) % SCALE.length], { type: 'triangle', volume: 0.4, duration: 0.18 });
 
       if (next < dots.length) {
@@ -220,18 +252,26 @@ export default {
     /** Shape complete — celebrate, then bring on the next one. */
     function finish(lastDot) {
       done = true;
+      skip.disabled = repeat.disabled = true;
+      redraw();
       ctx.confetti(lastDot.cx + stage.getBoundingClientRect().left,
                    lastDot.cy + stage.getBoundingClientRect().top);
       ctx.audio.cheer();
       ctx.speak(ctx.pick(PRAISE));
       ctx.award?.(); // a finished shape is a sticker milestone
-      later(() => {
-        shapeIdx = (shapeIdx + 1) % order.length;
-        loadShape(order[shapeIdx]);
-      }, 1500);
+      later(nextShape, 1500);
     }
 
+    function nextShape() {
+      shapeIdx = (shapeIdx + 1) % order.length;
+      loadShape(order[shapeIdx]);
+    }
+
+    repeat.onclick = () => ctx.speak(`Trace the ${order[shapeIdx].name}`);
+    skip.onclick = nextShape;
+    stage.addEventListener('pointerdown', onMove);
     stage.addEventListener('pointermove', onMove);
+    stage.onpointerleave = stage.onpointercancel = () => { previous = null; };
     const ro = new ResizeObserver(() => layout());
     ro.observe(stage);
 
@@ -239,6 +279,7 @@ export default {
 
     // CRITICAL: drop listeners, the observer, and any pending timers on exit.
     return () => {
+      stage.removeEventListener('pointerdown', onMove);
       stage.removeEventListener('pointermove', onMove);
       ro.disconnect();
       for (const id of timers) clearTimeout(id);
@@ -252,30 +293,38 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'trace-styles';
   css.textContent = `
-    .trace { position:relative; height:100%; width:100%; overflow:hidden; }
-    .trace-hud { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:3;
-      padding:8px 22px; border-radius:999px; background:var(--surface); box-shadow:var(--shadow);
-      font-family:var(--font); font-size:clamp(1.1rem,3vw,1.6rem); font-weight:800; color:var(--text);
-      pointer-events:none; white-space:nowrap; text-transform:capitalize; }
-    .trace-stage { position:absolute; inset:0; }
+    .trace { position:relative; height:100%; width:100%; overflow:hidden;
+      background:radial-gradient(circle,#d7e2ea 1.5px,transparent 1.6px) 50% 50%/22px 22px,#fffdf4; }
+    .trace-hud { position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:3;
+      padding:4px; border-radius:999px; background:#fff; box-shadow:0 4px #29466c29;
+      display:flex; align-items:center; gap:clamp(8px,2vw,24px);
+      font:900 clamp(1rem,3vw,1.5rem)/1 var(--font); color:#193960; white-space:nowrap; }
+    .trace-hud button { border:0; background:#cbeffc; border-radius:50%; width:44px; height:44px;
+      color:#193960; cursor:pointer; font-size:1.4rem; }
+    .trace-hud button:hover { background:#ffdc66; }
+    .trace-hud button:active { scale:.94; }
+    .trace-stage { position:absolute; inset:62px 0 0; touch-action:none; }
+    @media (max-height:420px) {
+      .trace-hud { top:3px; }
+      .trace-stage { inset:55px 0 0; }
+    }
     .trace-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
-    .trace-guide { fill:none; stroke:var(--text-muted); stroke-opacity:0.35; stroke-width:6;
-      stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:2 18; }
-    .trace-trail { fill:none; stroke:var(--accent); stroke-width:14; stroke-linecap:round;
-      stroke-linejoin:round; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.2)); }
+    .trace-guide { fill:none; stroke:#839db7; stroke-width:6;
+      stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:2 15; }
+    .trace-trail { fill:none; stroke:url(#trace-rainbow); stroke-width:15; stroke-linecap:round;
+      stroke-linejoin:round; filter:drop-shadow(0 3px 0 #17396927); }
     .trace-dots { position:absolute; inset:0; }
-    .trace-dot { position:absolute; top:0; left:0; width:48px; height:48px; margin:-24px 0 0 -24px;
-      border-radius:50%; display:grid; place-items:center; font-family:var(--font); font-weight:800;
-      font-size:1.2rem; color:var(--text); background:var(--surface);
-      box-shadow:var(--shadow); border:3px solid var(--text-muted);
-      will-change:transform; transition:background .2s ease, border-color .2s ease, color .2s ease;
+    .trace-dot { position:absolute; top:0; left:0; width:var(--dot); height:var(--dot); translate:-50% -50%;
+      border-radius:50%; display:grid; place-items:center; font:900 calc(var(--dot)*.47)/1 var(--font);
+      color:#467197; background:#fff; box-shadow:0 4px #b3cbdb; border:2px solid #b3cbdb;
+      transition:background .2s ease, border-color .2s ease, color .2s ease;
       pointer-events:none; }
-    .trace-dot.is-next { border-color:var(--primary); color:var(--primary);
+    .trace-dot.is-next { border-color:#f98d12; background:#ffda3f; color:#532f00;
       animation:tracePulse 1s ease-in-out infinite; z-index:2; }
-    .trace-dot.is-done { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .trace-dot.is-done { background:#16775e; border-color:white; color:white; box-shadow:0 3px #0b604b; }
     @keyframes tracePulse {
-      0%,100% { box-shadow:var(--shadow), 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
-      50%     { box-shadow:var(--shadow), 0 0 0 14px color-mix(in srgb, var(--primary) 0%, transparent); }
+      0%,100% { box-shadow:0 4px #f29126, 0 0 0 6px #ffaa4499; }
+      50%     { box-shadow:0 4px #f29126, 0 0 0 14px #ffaa4422; }
     }
   `;
   document.head.appendChild(css);

@@ -124,13 +124,17 @@ export default {
   tags: ['cause-effect', 'words', 'youngest'],
 
   mount(root, ctx) {
-    let timers = [];
+    const timers = new Set();
+    let celebrating = false;
     let idleTimer = null;
 
     root.innerHTML = `
       <div class="pk">
-        <p class="big-prompt" id="pk-prompt">Tap a curtain… who's hiding? 👀</p>
-        <button class="pk-shuffle" id="pk-shuffle" title="New friends">🔀 New friends</button>
+        <header>
+          <p class="big-prompt" id="pk-prompt">Who is there?</p>
+          <span class="pk-stars" aria-hidden="true">${'<span>★</span>'.repeat(DOOR_COUNT)}</span>
+          <button class="pk-shuffle" id="pk-shuffle" title="New friends">🔀 New friends</button>
+        </header>
         <div class="pk-grid" id="pk-grid"></div>
       </div>`;
 
@@ -139,6 +143,21 @@ export default {
     const promptEl = root.querySelector('#pk-prompt');
     const gridEl = root.querySelector('#pk-grid');
     const shuffleEl = root.querySelector('#pk-shuffle');
+    const stars = root.querySelector('.pk-stars').children;
+
+    function later(callback, delay) {
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        callback();
+      }, delay);
+      timers.add(timer);
+    }
+
+    function resetTimers() {
+      timers.forEach(clearTimeout);
+      timers.clear();
+      clearTimeout(idleTimer);
+    }
 
     // ── Idle "knock knock" — re-invite a wandering toddler without nagging.
     // No speech (speechSynthesis would cancel an in-progress reveal), just a
@@ -153,48 +172,51 @@ export default {
         const door = ctx.pick(closed);
         door.classList.add('pk-knocking');
         ctx.audio.pop({ pitch: 0.6 });
-        timers.push(setTimeout(() => ctx.audio.pop({ pitch: 0.6 }), 200));
-        timers.push(setTimeout(() => door.classList.remove('pk-knocking'), 700));
+        later(() => ctx.audio.pop({ pitch: 0.6 }), 200);
+        later(() => door.classList.remove('pk-knocking'), 700);
       }
       scheduleIdle();
     }
 
     // Build (or rebuild) the grid with a fresh random cast of friends.
     function deal() {
+      resetTimers();
+      celebrating = false;
+      for (const star of stars) star.classList.remove('lit');
       const cast = ctx.shuffle(FRIENDS).slice(0, DOOR_COUNT);
       gridEl.innerHTML = '';
       cast.forEach((friend, i) => {
-        const door = makeDoor(friend);
+        const door = makeDoor(friend, i);
         // Cascade the cast in (suppressed under prefers-reduced-motion).
-        door.style.animation = 'pk-deal .42s cubic-bezier(.34,1.56,.64,1) both';
-        door.style.animationDelay = `${i * 65}ms`;
+        door.style.setProperty('--delay', `${i * 65}ms`);
         gridEl.appendChild(door);
       });
       scheduleIdle();
     }
 
-    function makeDoor(friend) {
+    function makeDoor(friend, i) {
       const door = document.createElement('button');
       door.className = 'pk-door';
-      door.setAttribute('aria-label', `A hidden friend. Tap to reveal.`);
+      door.setAttribute('aria-label', `Curtain ${i + 1}. Tap to open.`);
       door.innerHTML = `
-        <div class="pk-stage" style="background:linear-gradient(160deg, ${friend.bg[0]}, ${friend.bg[1]})">
+        <span class="pk-stage" style="background:linear-gradient(160deg, ${friend.bg[0]}, ${friend.bg[1]})">
           <span class="pk-emoji pk-emoji--${friend.bounce || 'bounce'}">${friend.emoji}</span>
-        </div>
-        <div class="pk-curtain pk-curtain--l"><span class="pk-eyes">👀</span></div>
-        <div class="pk-curtain pk-curtain--r"><span class="pk-spark">✨</span></div>`;
-      door.addEventListener('click', () => toggle(door, friend));
+        </span>
+        <span class="pk-curtain pk-curtain--l"></span>
+        <span class="pk-curtain pk-curtain--r"></span>
+        <span class="pk-eyes"></span>
+        <span class="pk-valance">★</span>`;
+      door.addEventListener('click', () => {
+        if (celebrating) return;
+        const visible = door.classList.toggle('is-open');
+        stars[i].classList.toggle('lit', visible);
+        if (visible) open(door, friend);
+        else close(door, i);
+      });
       return door;
     }
 
-    function toggle(door, friend) {
-      const opening = !door.classList.contains('is-open');
-      if (opening) open(door, friend);
-      else close(door);
-    }
-
     function open(door, friend) {
-      door.classList.add('is-open');
       door.setAttribute('aria-label', `${friend.name}. Tap to hide.`);
 
       // Signature sound, then ONE narration (chaining speak() would cancel it).
@@ -203,7 +225,7 @@ export default {
       const say = Array.isArray(friend.say) ? ctx.pick(friend.say) : friend.say;
       ctx.speak(`${phrase} It's the ${friend.name}! ${say}`, friend.voice || {});
 
-      promptEl.textContent = `${phrase} It's the ${friend.name}! ${friend.emoji}`;
+      promptEl.textContent = `${friend.name}!`;
       pulse(promptEl, 'pk-stamp');
 
       // Confetti in this friend's own colours, from the window centre.
@@ -225,9 +247,9 @@ export default {
       }
     }
 
-    function close(door) {
-      door.classList.remove('is-open');
-      door.setAttribute('aria-label', `A hidden friend. Tap to reveal.`);
+    function close(door, i) {
+      door.setAttribute('aria-label', `Curtain ${i + 1}. Tap to open.`);
+      promptEl.textContent = 'Who is there?';
       ctx.audio.pop({ pitch: 0.8 });
       ctx.speak('Bye bye!', { pitch: 1.4 });
       scheduleIdle();
@@ -236,8 +258,9 @@ export default {
     // All six open: cascade confetti across every window, a rising finale
     // jingle, a gentle grid shake, then a fresh cast.
     function party() {
+      celebrating = true;
       clearTimeout(idleTimer);
-      promptEl.textContent = `Hooray! Everyone's here! 🎉`;
+      promptEl.textContent = 'Hooray!';
       pulse(promptEl, 'pk-stamp');
       pulse(gridEl, 'pk-party');
       ctx.audio.melody(
@@ -246,18 +269,18 @@ export default {
 
       const doors = [...gridEl.querySelectorAll('.pk-door')];
       doors.forEach((d, i) => {
-        timers.push(setTimeout(() => {
+        later(() => {
           const rr = d.getBoundingClientRect();
           ctx.confetti(rr.left + rr.width / 2, rr.top + rr.height / 2, { count: 22 });
-        }, i * 70));
+        }, i * 70);
       });
 
-      timers.push(setTimeout(() => {
+      later(() => {
         ctx.audio.cheer();
         ctx.speak('Yay! Here come new friends!');
-        promptEl.textContent = `New friends! Who's hiding now? 👀`;
+        promptEl.textContent = 'Who is there?';
         deal();
-      }, 1900));
+      }, 1900);
     }
 
     shuffleEl.addEventListener('click', () => {
@@ -267,21 +290,12 @@ export default {
       ctx.confetti(rs.left + rs.width / 2, rs.top + rs.height / 2,
         { count: 16, colors: ['#ffd166', '#ff6b9d', '#41ead4'] });
       pulse(shuffleEl, 'pk-jiggle');
-      promptEl.textContent = `New friends! Who's hiding now? 👀`;
+      promptEl.textContent = 'Who is there?';
       deal();
     });
 
-    // Any pointer activity over the grid postpones the idle knock.
-    gridEl.addEventListener('pointerdown', scheduleIdle);
-
     deal();
-
-    // Cleanup: drop every pending timer (one-shots + the idle knock).
-    return () => {
-      timers.forEach(clearTimeout);
-      timers = [];
-      clearTimeout(idleTimer);
-    };
+    return resetTimers;
   },
 };
 
@@ -291,35 +305,50 @@ function injectStyles() {
   css.id = 'peekaboo-styles';
   css.textContent = `
     .pk { height:100%; display:flex; flex-direction:column; align-items:center;
-      justify-content:safe center; gap:14px; padding:16px; overflow-y:auto; }
-    .pk-shuffle { padding:10px 20px; border:none; border-radius:999px; background:var(--accent);
-      font-family:var(--font); font-size:1.1rem; font-weight:800; cursor:pointer; box-shadow:var(--shadow); }
+      justify-content:center; gap:clamp(10px,2vh,22px); padding:clamp(10px,2.5vmin,24px); overflow:hidden; }
+    .pk header { display:flex; align-items:center; justify-content:space-between;
+      width:100%; max-width:860px; gap:6px; }
+    .pk .big-prompt { text-align:left; padding:0; margin:0; line-height:1.05; font-size:clamp(1rem,3.8vw,2rem); }
+    .pk-stars { display:flex; gap:2px; color:#9eafc4; font-size:clamp(1.3rem,3.8vw,2rem); }
+    .pk-stars .lit { color:#ffce34; text-shadow:0 2px #e5960f; }
+    .pk-shuffle { padding:6px clamp(8px,2vw,20px); min-height:44px; border:none; border-radius:999px;
+      background:#ffdc62; color:#293b60; flex-shrink:0; box-shadow:0 4px #e79928;
+      font-family:var(--font); font-size:clamp(.88rem,3vw,1.1rem); font-weight:800; cursor:pointer; }
     .pk-shuffle:hover { transform:scale(1.05); } .pk-shuffle:active { transform:scale(0.95); }
     .pk-shuffle.pk-jiggle { animation:pk-jiggle .4s ease; }
 
-    /* 3 cols of square cells → grid height ≈ ²⁄₃ width. Cap width by height too
-       (~108vh) so two rows clear short / landscape screens without clipping.
-       position:relative so floatText catchphrases anchor to the grid. */
-    .pk-grid { position:relative; display:grid; grid-template-columns:repeat(3, 1fr); gap:18px;
-      width:min(92vw, 760px, 108vh); }
+    .pk-grid { position:relative; display:grid; grid-template-columns:repeat(3,1fr);
+      grid-template-rows:repeat(2,1fr); gap:clamp(10px,2vmin,20px);
+      flex:1; min-height:0; max-height:min(60vw,530px); width:min(100%,860px); }
     .pk-grid.pk-party { animation:pk-party .5s ease; }
-    @media (max-width: 520px) { .pk-grid { grid-template-columns:repeat(2, 1fr); } }
+    @media (max-width:600px) and (orientation:portrait) {
+      .pk-grid { grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); max-height:145vw; }
+      .pk header { flex-wrap:wrap; }
+      .pk-stars { order:1; width:100%; justify-content:center; }
+    }
 
-    /* Each window: a stage behind, two curtains in front. */
-    .pk-door { position:relative; aspect-ratio:1/1; border:none; border-radius:26px;
-      overflow:hidden; cursor:pointer; box-shadow:var(--shadow); background:#fff;
-      padding:0; -webkit-tap-highlight-color:transparent; }
-    .pk-door:hover { transform:translateY(-4px) scale(1.03); }
+    .pk-door { --cloth:#fa4967; position:relative; border:4px solid #fff; border-radius:14% / 16%;
+      overflow:hidden; cursor:pointer; background:#151e3d; container-type:size;
+      padding:0; box-shadow:0 5px 0 #34659432,0 8px 14px #28437422;
+      animation:pk-deal .42s cubic-bezier(.34,1.56,.64,1) var(--delay) backwards; }
+    .pk-door:nth-child(2) { --cloth:#3eaafa; }
+    .pk-door:nth-child(3) { --cloth:#fa932b; }
+    .pk-door:nth-child(4) { --cloth:#12bf9a; }
+    .pk-door:nth-child(5) { --cloth:#ed62ad; }
+    .pk-door:nth-child(6) { --cloth:#797af2; }
     .pk-door:active { transform:scale(0.97); }
-    .pk-door, .pk-door:hover, .pk-door:active { transition:transform .12s ease; }
+    .pk-door { transition:transform .12s ease; }
     .pk-door.pk-knocking { animation:pk-knock .22s ease 2; }
 
-    .pk-stage { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+    .pk-stage { position:absolute; inset:0; display:grid; place-items:center; padding-top:10cqh; }
+    .pk-stage::before { content:''; position:absolute; inset:0;
+      background:radial-gradient(circle,#ffffffa1,transparent 70%),
+        repeating-conic-gradient(#ffffff26 0 12deg,transparent 12deg 24deg); }
     /* A camera-flash "ta-da" as the curtains part. */
     .pk-stage::after { content:''; position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
     .pk-door.is-open .pk-stage::after { animation:pk-flash .3s ease-out; }
 
-    .pk-emoji { font-size:clamp(48px, 12vw, 92px); transform:scale(0);
+    .pk-emoji { font-size:56cqmin; line-height:1; transform:scale(0);
       transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
     .pk-door.is-open .pk-emoji { transform:scale(1); }
     /* Per-friend idle wiggle, starting after the entrance pop settles (.35s). */
@@ -329,30 +358,40 @@ function injectStyles() {
     .pk-door.is-open .pk-emoji--wobble { animation:pk-wobble 1.6s ease-in-out .35s infinite; }
     .pk-door.is-open .pk-emoji--pulse  { animation:pk-pulse 1.2s ease-in-out .35s infinite; }
 
-    /* Curtains — soft striped fabric in the theme primary colour. */
-    .pk-curtain { position:absolute; top:0; bottom:0; width:50%;
-      display:flex; align-items:center; justify-content:center;
-      background:
-        repeating-linear-gradient(90deg, rgba(0,0,0,0.10) 0 8px, rgba(255,255,255,0.10) 8px 16px),
-        var(--primary);
-      transition:transform .45s cubic-bezier(.7,0,.3,1); }
-    .pk-curtain--l { left:0;  border-right:2px solid rgba(0,0,0,0.12); }
-    .pk-curtain--r { right:0; border-left:2px solid rgba(0,0,0,0.12); }
-    .pk-door.is-open .pk-curtain--l { transform:translateX(-100%); }
-    .pk-door.is-open .pk-curtain--r { transform:translateX(100%); }
-
-    .pk-eyes, .pk-spark { font-size:clamp(26px, 6vw, 40px); }
-    /* Gentle "someone's in here!" wiggle while closed; calms on hover. */
-    .pk-door:not(.is-open) .pk-eyes { animation:pk-peek 2.4s ease-in-out infinite; }
-    .pk-door:hover .pk-eyes { animation-play-state:paused; }
-
+    /* Three folds per panel with gold edging and a scalloped top. */
+    .pk-curtain, .pk-valance { position:absolute; background:
+      repeating-linear-gradient(90deg,#2e153a40,transparent 3%,#ffffff42 6%,transparent 15%,#2e153a48 33.333%),
+      var(--cloth); }
+    .pk-curtain { top:0; bottom:0; width:50%; transition:transform .42s cubic-bezier(.7,0,.3,1);
+      box-shadow:inset 0 -4cqh #ffce58,inset 0 -5cqh #d47d2d,inset 0 30cqh 16cqh -13cqh #45123438; }
+    .pk-curtain--l { left:0; }
+    .pk-curtain--r { right:0; }
+    .pk-door.is-open .pk-curtain--l { transform:translateX(-90%); }
+    .pk-door.is-open .pk-curtain--r { transform:translateX(90%); }
+    .pk-valance { top:-11%; left:0; right:0; height:32%; border-radius:0 0 50% 50%;
+      border-bottom:2cqh solid #ffdf78; box-shadow:0 3cqh 4cqh #31103042;
+      font-size:16cqmin; color:#ffe580; text-shadow:0 1cqh #cc6f2a; padding-top:12cqh;
+      line-height:1; }
+    .pk-eyes { position:absolute; inset:36% 24% 23%; display:flex; justify-content:center;
+      align-items:center; gap:1cqmin; }
+    .pk-eyes::before, .pk-eyes::after { content:''; width:20cqmin; height:26cqmin;
+      border-radius:50%; box-shadow:0 2cqh #22153744;
+      background:radial-gradient(circle at 54% 46%,white 0 9%,transparent 10%),
+        radial-gradient(ellipse at 62% 59%,#202445 0 36%,white 38%); }
+    .pk-door:nth-child(even) .pk-eyes { scale:-1 1; }
+    .pk-door.is-open .pk-eyes { display:none; }
+    .pk-door:not(.is-open) .pk-eyes { animation:pk-peek 2.4s var(--delay) ease-in-out infinite; }
+    .pk-grid .juice-float { font-size:clamp(1rem,3.5vw,2rem); max-width:45%;
+      text-align:center; white-space:normal; line-height:1.05; }
     /* Hover-peek (mouse only): the curtains crack and a sliver of the friend
        shows through the gap — curiosity before commitment. Touch-tap never
        triggers :hover here, so no mobile flicker. */
     @media (hover: hover) {
+      .pk-door:hover:not(:active) { transform:translateY(-4px) scale(1.03); }
       .pk-door:not(.is-open):hover .pk-curtain--l { transform:translateX(-12%); }
       .pk-door:not(.is-open):hover .pk-curtain--r { transform:translateX(12%); }
-      .pk-door:not(.is-open):hover .pk-emoji { transform:scale(.34); }
+      .pk-door:not(.is-open):hover .pk-emoji { transform:scale(.58); }
+      .pk-door:hover .pk-eyes { opacity:0; }
     }
 
     @keyframes pk-bounce { 0%,100% { transform:scale(1) translateY(0); } 50% { transform:scale(1.06) translateY(-6px); } }
@@ -370,9 +409,7 @@ function injectStyles() {
 
     @media (prefers-reduced-motion: reduce) {
       .pk-emoji, .pk-eyes, .pk-curtain, .pk-door, .pk-grid, .pk-stage::after,
-      .pk-shuffle, .big-prompt { transition:none !important; animation:none !important; }
-      .pk-door.is-open .pk-emoji { transform:scale(1); }
-      .pk-door:not(.is-open):hover .pk-emoji { transform:scale(0); }
+      .pk-shuffle, .pk .big-prompt { transition:none !important; animation:none !important; }
     }
   `;
   document.head.appendChild(css);

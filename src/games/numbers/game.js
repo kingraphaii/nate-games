@@ -48,11 +48,8 @@ export default {
     injectStyles();
     const shell = quizShell(root, { className: 'numbers' });
 
-    // The big tally numeral sits above the prompt.
-    const tallyEl = document.createElement('span');
-    tallyEl.className = 'numbers-tally';
-    tallyEl.textContent = '0';
-    shell.promptEl.before(tallyEl);
+    const tallyEl = shell.revealEl;
+    tallyEl.classList.add('numbers-tally');
 
     const getMax = modeChips(shell, ctx, {
       key: 'max',
@@ -71,19 +68,20 @@ export default {
 
     function ask() {
       const what = total === 1 ? item.one : item.many;
-      shell.setPrompt(`Tap and count the ${what}! ${item.emoji}`);
-      ctx.speak(`Tap and count the ${what}!`);
+      shell.ask(ctx, `Count the ${what}!`, `Tap and count the ${what}!`);
     }
 
     function round() {
+      shell.reset();
       busy = false;
       counted = 0;
-      total = 1 + Math.floor(Math.random() * getMax());
-      item = ctx.pick(ITEMS);
+      const totals = Array.from({ length: getMax() }, (_, i) => i + 1);
+      total = ctx.pick(totals.filter((n) => n !== total));
+      item = ctx.pick(ITEMS.filter((entry) => entry !== item));
 
       tallyEl.textContent = '0';
       tallyEl.classList.remove('is-done');
-      shell.gridEl.innerHTML = '';
+      shell.gridEl.classList.toggle('is-large', total > 6);
       for (let i = 0; i < total; i++) {
         const btn = document.createElement('button');
         btn.className = 'count-item pop-in';
@@ -91,7 +89,7 @@ export default {
         btn.innerHTML = `
           <span class="count-emoji">${item.emoji}</span>
           <span class="count-badge" aria-hidden="true"></span>`;
-        ctx.activatable(btn, (hit) => onTap(btn, hit), { dwellMs: 900 });
+        shell.register(ctx.activatable(btn, (hit) => onTap(btn, hit), { dwellMs: 900 }));
         shell.gridEl.appendChild(btn);
       }
       ask();
@@ -102,6 +100,8 @@ export default {
 
       counted += 1;
       btn.classList.add('is-counted', 'wiggle');
+      btn.disabled = true;
+      btn.setAttribute('aria-label', `${item.one} ${counted}`);
       btn.querySelector('.count-badge').textContent = String(counted);
 
       // Connect quantity → numeral → spoken word, all at once.
@@ -119,9 +119,9 @@ export default {
       busy = true;
       const what = total === 1 ? item.one : item.many;
       tallyEl.classList.add('is-done');
-      shell.setPrompt(`${total} ${what}! ${item.emoji}🎉`);
+      shell.setPrompt(`${total} ${what}!`);
       ctx.confetti(hit.x, hit.y);
-      ctx.award?.();
+      shell.celebrate(ctx);
 
       // Let the last count number land, then name the total and celebrate.
       shell.after(550, () => {
@@ -131,13 +131,9 @@ export default {
       });
     }
 
-    shell.onStart(round);
     shell.onReplay(ask);
-    shell.onNext(() => {
-      if (!item) return;
-      shell.clearTimers();
-      round();
-    });
+    shell.onNext(round);
+    round();
 
     return shell.dispose;
   },
@@ -148,29 +144,29 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'numbers-styles';
   css.textContent = `
-    .numbers-tally { font-family:var(--font); font-weight:800; line-height:1;
-      font-size:clamp(3.4rem, 12vw, 6rem); color:var(--primary);
-      text-shadow:0 4px 0 rgba(0,0,0,0.12); }
     .numbers-tally.bump { animation:nuBump .32s ease; }
-    .numbers-tally.is-done { color:var(--accent); animation:nuPop .5s ease; }
-    @keyframes nuBump { 0%,100%{transform:scale(1)} 45%{transform:scale(1.28)} }
-    @keyframes nuPop { 0%{transform:scale(0.6)} 60%{transform:scale(1.25)} 100%{transform:scale(1)} }
-    .numbers .round-grid { gap:18px; align-items:center; max-width:760px; }
-    .count-item { position:relative; width:clamp(96px,18vw,150px); height:clamp(96px,18vw,150px);
-      border:none; border-radius:28px; background:var(--card-bg, #fff); box-shadow:var(--shadow); cursor:pointer;
-      display:flex; align-items:center; justify-content:center; transition:transform .12s ease, opacity .2s ease; }
-    .count-item:hover { transform:translateY(-6px) scale(1.05); }
-    .count-item:active { transform:scale(0.95); }
-    .count-emoji { font-size:clamp(3.2rem,9vw,5rem); line-height:1; }
-    /* A counted item dims a little and shows its order number. */
-    .count-item.is-counted { background:var(--card-done, #eafff0); }
-    .count-item.is-counted .count-emoji { opacity:0.55; }
-    .count-badge { position:absolute; top:-10px; right:-10px; min-width:38px; height:38px;
-      display:flex; align-items:center; justify-content:center; padding:0 8px;
-      border-radius:999px; background:var(--primary); color:#fff; font-family:var(--font);
-      font-weight:800; font-size:1.3rem; box-shadow:0 4px 10px rgba(0,0,0,0.25);
-      transform:scale(0); transition:transform .18s cubic-bezier(0.18,0.89,0.32,1.28); }
+    .numbers-tally.is-done { background:var(--gold); animation:popIn .5s ease; }
+    @keyframes nuBump { 50% { transform:scale(1.12); } }
+    .numbers .round-grid { --size:min(27cqw,18cqh,158px); flex-wrap:wrap;
+      gap:clamp(10px,2cqh,20px) 2cqw; max-width:100%; }
+    .numbers .round-grid.is-large { --size:min(17cqw,18cqh,146px);
+      max-width:calc(5 * var(--size) + 8cqw + 2px); }
+    .count-item { position:relative; }
+    .count-emoji { font-size:calc(.62 * var(--size)); line-height:1; }
+    .round-grid .count-item.is-counted { background:#daf9ea; cursor:default; }
+    .count-item.is-counted .count-emoji { opacity:.52; }
+    .count-badge { position:absolute; top:-10%; right:-10%; width:43%; height:43%;
+      display:grid; place-items:center; border-radius:50%; background:#097659; color:white;
+      font-size:calc(.26 * var(--size)); box-shadow:0 3px 5px #17396136;
+      transform:scale(0); transition:transform .18s ease; }
     .count-item.is-counted .count-badge { transform:scale(1); }
+    @container (width < 475px) and (height > 545px) {
+      .numbers .round-grid.is-large { --size:min(23cqw,10cqh); max-width:calc(3 * var(--size) + 5cqw); }
+    }
+    @container (height < 440px) and (width >= 450px) {
+      .numbers .round-grid { --size:max(44px,min(18cqw,21cqh)); width:61%; gap:9px 1.5cqw; }
+      .numbers .round-grid.is-large { --size:max(44px,min(10.5cqw,21cqh)); }
+    }
   `;
   document.head.appendChild(css);
 }

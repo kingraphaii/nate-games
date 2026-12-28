@@ -12,28 +12,30 @@ server — and is hosted free on **GitHub Pages**.
 
 - **Big, forgiving click targets** with obvious hover/press feedback — perfect for a
   toddler learning to use an external mouse.
-- **Nine whimsical themes** you can switch between (or hit **🎲 Surprise** for a random
-  one) — Rainbow, Bat Racers, Blue Pup, Web Hero, Night Heroes, Ocean, Space, Dino, Farm.
-  Each restyles the animated background, the card tint, and the pointer. All original
-  colours and shapes (no copyrighted art, so it's safe to host publicly).
-- **Several games**, reachable from one home screen:
+- **Themes** offers nine choices. Select **Random theme** for a surprise.
+  Rainbow Fun shows a meadow. The other themes use animated backgrounds.
+- The menu has **ten games** with illustrated buttons. Select **Surprise me!** for a random game. Open **Sticker Book** to see your collection.
+
   | Game | What it teaches |
   |------|-----------------|
   | 📖 **Sticker Book** | Every game awards stickers — collect them all, kept on this device |
-  | 🐮 **Animal Friends** | Listen and click the right animal — vocabulary + listening |
+  | 🐮 **Animal Friends** | Match one of 20 animal pictures or select Listen to practise animal names |
   | 🙈 **Peekaboo!** | Open the curtains to reveal a hidden friend — cause & effect, for the youngest |
-  | 🫧 **Bubble Pop** | Pop floating bubbles (with combos) — pure mouse-control practice |
+  | 🫧 **Bubble Pop** | Pop bubbles and free the fish for bonus points |
   | 🎈 **Balloon Bash** | Burst balloons for points — aiming + the joy of a hot streak |
-  | 🍉 **Fruit Slice** | Wave the pointer to slice flying fruit — no clicking needed |
-  | ✏️ **Trace Trails** | Follow a path with the pointer — fine mouse control |
+  | 🍉 **Fruit Slice** | Tap or swipe to slice fruit. Rainbow fruit gives extra points. |
+  | ✏️ **Trace Trails** | Tap the numbered dots in order or follow the path with the pointer |
   | 🔶 **Match It** | Find the matching colour & shape — shapes, colours, aiming |
-  | 🔢 **Count With Me** | Tap and count 1–5 — counting + one-to-one correspondence |
+  | 🔢 **Count With Me** | Tap each object to count to 5 or 10 |
   | 🔤 **Letter Sounds** | Find a letter, learn its phonics sound — alphabet + reading |
   | 🎶 **Music Party** | Build a band, play a song, or throw a dance party — music + cause-and-effect |
+- **Slow** halves the speed in Bubble Pop, Balloon Bash and Fruit Slice. Each game saves its own setting.
+- **Stars** show progress toward the next sticker in the four learning games.
+  Animal Friends, Letter Sounds and Match It give a hint after two misses or eight seconds.
 - **Sound is synthesized** (Web Audio) or spoken (browser speech synthesis) — with
   **optional recorded clips** (real animal sounds, tuned phonics) that drop in locally and
   fall back to the synth when absent. See [`assets/sounds/README.md`](assets/sounds/README.md).
-- **Grown-up controls** behind a ⚙️ button: a volume slider and a speech-voice picker.
+- Open **Settings** to adjust the volume, speech voice and automatic mouse scroll.
   Several games have big **difficulty / mode chips** (count to 5 or 10, letter subsets,
   shape-only vs colour-only matching), each remembered on this device.
 - **Installs as an app (PWA)** and works fully offline — great for the car or a plane.
@@ -63,6 +65,8 @@ nate-games/
 ├── sw.js                   # service worker: offline precache (bump CACHE to ship)
 ├── css/style.css           # global styles + theme variables + big-target UI
 ├── assets/                 # app icons (private/ is gitignored personal art)
+│   ├── games/              # WebP illustrations for the home screen
+│   ├── fonts/              # Local fonts and licences
 │   └── sounds/             # optional recorded clips + CREDITS/manifest (see its README)
 ├── src/
 │   ├── core/               # the reusable engine
@@ -107,5 +111,5 @@ Every push to `main` is deployed automatically by the GitHub Actions workflow in
 
 ## License
 
-[MIT](LICENSE). Themes are original works inspired by, but not copied from, various
-children's shows; no third-party characters, logos, or assets are included.
+The code uses the [MIT licence](LICENSE).
+[Lilita One](assets/fonts/lilita-one-LICENSE.txt) and [Fredoka](assets/fonts/fredoka-LICENSE.txt) use the SIL Open Font License 1.1.

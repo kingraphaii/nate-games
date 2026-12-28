@@ -1,81 +1,68 @@
 /**
- * round.js — Shared scaffolding for the round-based quiz games.
- *
- * The quiz games share one frame: a tap-to-start gate (browsers block speech
- * until a user gesture), a big prompt, 🔊 Say again / ▶ Next buttons, and a
- * timed advance to the next round. This module keeps that frame in one place
- * so each game is mostly data.
- *
- * Two layers, used together or alone:
- *   quizShell(root, opts)          -> the frame + managed timers. Any
- *       round-based game can use it on its own.
- *   pickOneRound(shell, ctx, spec) -> the "find the right card" loop
- *       (three choices, one correct, wrong picks shake — never punishing).
- *
- * The shell's `after(ms, fn)` is a managed setTimeout: `dispose()` clears every
- * pending timer, and the app runs it on unmount. Schedule round advances
- * through it so a game can never speak or re-render after the player leaves.
+ * Shared quiz controls. Render the first question on entry. On a direct link,
+ * show the same visual question and leave speech to the replay button.
  */
+import { EVERY, stickerState } from './stickers.js';
 
-/**
- * Build the shared quiz frame inside `root`.
- * Returns { promptEl, revealEl, gridEl, setPrompt, after, clearTimers,
- *           onStart, onReplay, onNext, dispose }.
- */
-export function quizShell(root, { className = '', startText = 'Tap to start! 👆' } = {}) {
+export function quizShell(root, { className } = {}) {
   injectShellStyles();
-
   root.innerHTML = `
     <div class="round ${className}">
-      <p class="big-prompt"></p>
-      <div class="round-reveal" aria-hidden="true"></div>
-      <div class="round-controls">
-        <button class="round-replay" title="Say it again">🔊 Say again</button>
-        <button class="round-next" title="Try another">▶ Next</button>
+      <div class="round-hud">
+        <div class="round-stars" role="img"></div>
       </div>
-      <div class="round-grid"></div>
+      <div class="round-challenge">
+        <div class="round-question">
+          <p class="big-prompt" role="status"></p>
+          <div class="round-reveal" aria-hidden="true"></div>
+        </div>
+        <div class="round-grid"></div>
+      </div>
+      <div class="round-controls">
+        <button class="round-replay" title="Say it again">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/>
+          <path d="M16 8q4 4 0 8M19 5q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+          Say again
+        </button>
+        <button class="round-next" title="Try another">Next
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l8 7-8 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
     </div>`;
 
   const shellEl = root.querySelector('.round');
   const promptEl = shellEl.querySelector('.big-prompt');
   const revealEl = shellEl.querySelector('.round-reveal');
   const gridEl = shellEl.querySelector('.round-grid');
-
+  const stars = shellEl.querySelector('.round-stars');
+  const replay = shellEl.querySelector('.round-replay');
   const timers = new Set();
-  let started = false;
-  let startFn = null;
-  let replayFn = null;
-  let nextFn = null;
+  const disposers = [];
 
-  promptEl.textContent = startText;
+  stars.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true">
+    <path d="M18 3 23 13 34 14.5 26 22 28 33 18 28 8 33 10 22 2 14.5 13 13Z"
+      stroke-width="3" stroke-linejoin="round"/></svg>`.repeat(EVERY);
 
-  /** Managed setTimeout — cleared by dispose() so nothing outlives the game. */
+  function progress(complete = false) {
+    const wins = stickerState().counts[className] || 0;
+    const filled = wins % EVERY || (complete ? EVERY : 0);
+    stars.setAttribute('aria-label', `${filled} of ${EVERY} stars`);
+    Array.from(stars.children).forEach((star, i) => star.classList.toggle('lit', i < filled));
+  }
+
   function after(ms, fn) {
     const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
     timers.add(t);
     return t;
   }
 
-  function clearTimers() {
+  // Cancel active hover timers as well as the advance and hint timers.
+  function clearRound() {
     for (const t of timers) clearTimeout(t);
     timers.clear();
+    for (const dispose of disposers) dispose();
+    disposers.length = 0;
   }
-
-  // Wait for the first tap so speech is allowed to play (autoplay rules).
-  // Button listeners run before this bubbling gate, and they no-op until
-  // `started` is true — so the very first tap always just starts the game.
-  shellEl.addEventListener('click', () => {
-    if (started) return;
-    started = true;
-    startFn?.();
-  });
-
-  shellEl.querySelector('.round-replay').addEventListener('click', () => {
-    if (started) replayFn?.();
-  });
-  shellEl.querySelector('.round-next').addEventListener('click', () => {
-    if (started) nextFn?.();
-  });
 
   return {
     shellEl,
@@ -83,42 +70,33 @@ export function quizShell(root, { className = '', startText = 'Tap to start! �
     revealEl,
     gridEl,
     setPrompt(text) { promptEl.textContent = text; },
+    ask(ctx, text, spoken = text) {
+      promptEl.textContent = text;
+      if (navigator.userActivation?.hasBeenActive !== false) ctx.speak(spoken);
+    },
     after,
-    clearTimers,
-    started() { return started; },
-    onStart(fn) { startFn = fn; },
-    onReplay(fn) { replayFn = fn; },
-    onNext(fn) { nextFn = fn; },
-    dispose() { clearTimers(); },
+    register(dispose) { disposers.push(dispose); },
+    reset() {
+      clearRound();
+      progress();
+      replay.disabled = false;
+      gridEl.replaceChildren();
+    },
+    celebrate(ctx) {
+      replay.disabled = true;
+      ctx.award();
+      progress(true);
+    },
+    onReplay(fn) { replay.addEventListener('click', fn); },
+    onNext(fn) { shellEl.querySelector('.round-next').addEventListener('click', fn); },
+    dispose: clearRound,
   };
 }
 
-/**
- * A persisted row of big mode chips (difficulty / mode selectors), rendered at
- * the top of the shell. Safe to expose to the child — chips only re-deal the
- * round, nothing is destructive.
- *
- *   modeChips(shell, ctx, { key, options, fallback, onChange })
- *     key      -> ctx.settings key the choice persists under
- *     options  -> [{ id, label }] (ids are JSON-safe: strings or numbers)
- *     fallback -> id used when nothing is stored yet
- *     onChange -> called with the new id after a tap re-deals (only once the
- *                 game has started; pending shell timers are cleared first)
- *
- * Returns a getter for the active id. Multiple calls stack chip groups in one
- * row (e.g. a letter-subset group next to an ABC/abc group).
- */
+/** Add a group of saved mode buttons. A new mode starts a fresh question. */
 export function modeChips(shell, ctx, { key, options, fallback, onChange }) {
   let current = ctx.settings.get(key, fallback);
-  // A stale stored id (option removed later) falls back silently.
   if (!options.some((o) => o.id === current)) current = fallback;
-
-  let row = shell.shellEl.querySelector('.round-chips');
-  if (!row) {
-    row = document.createElement('div');
-    row.className = 'round-chips';
-    shell.shellEl.prepend(row);
-  }
 
   const group = document.createElement('div');
   group.className = 'chip-group';
@@ -126,97 +104,76 @@ export function modeChips(shell, ctx, { key, options, fallback, onChange }) {
     const chip = document.createElement('button');
     chip.className = 'round-chip';
     chip.textContent = option.label;
-    chip.classList.toggle('is-active', option.id === current);
     chip.setAttribute('aria-pressed', String(option.id === current));
     chip.addEventListener('click', () => {
       if (option.id === current) return;
       current = option.id;
       ctx.settings.set(key, current);
-      for (const el of group.children) {
-        const active = el === chip;
-        el.classList.toggle('is-active', active);
-        el.setAttribute('aria-pressed', String(active));
-      }
-      // Only re-deal a running game; before the start gate the tap that picked
-      // the chip also starts the game (the shell's bubbling gate handles it).
-      if (shell.started()) {
-        shell.clearTimers();
-        onChange?.(current);
-      }
+      for (const el of group.children) el.setAttribute('aria-pressed', String(el === chip));
+      onChange(current);
     });
     group.appendChild(chip);
   }
-  row.appendChild(group);
-
+  shell.shellEl.querySelector('.round-hud').appendChild(group);
   return () => current;
 }
 
-/**
- * The "find the right card" loop. `spec`:
- *   choices()               -> array of entries for this round (the target is
- *                              picked from it at random)
- *   cardClass               -> class for each card button (game styles it)
- *   render(entry, btn, i)   -> fill one card button
- *   ask(target)             -> set the prompt + speak the question
- *   onWin(entry, btn, hit)  -> celebrate; may return { delayMs } for the
- *                              advance to the next round (default 1900)
- *   dwellMs                 -> hover-dwell time for ctx.activatable (default 900)
- *
- * Every card fires on a tap OR on the cursor resting on it (ctx.activatable).
- * Wrong picks get the shake + a soft "oops" — never punishing.
- */
+/** Ask for a different target each time. Offer a clue after two misses or a pause. */
 export function pickOneRound(shell, ctx, spec) {
-  const dwellMs = spec.dwellMs ?? 900;
-  let target = null;
-  let busy = false; // lock during the win celebration
+  let target;
+  let answer;
+  let busy = false;
+  let misses;
+  const key = spec.key ?? ((entry) => entry);
 
   function ask() {
-    if (target) spec.ask(target);
+    spec.ask(target);
   }
 
   function round() {
+    shell.reset();
     busy = false;
-    shell.revealEl.innerHTML = '';
-    shell.revealEl.classList.remove('is-on');
-
+    misses = 0;
     const choices = spec.choices();
-    target = ctx.pick(choices);
-
-    shell.gridEl.innerHTML = '';
+    const fresh = choices.filter((entry) => !target || key(entry) !== key(target));
+    target = ctx.pick(fresh.length ? fresh : choices);
     choices.forEach((entry, i) => {
       const btn = document.createElement('button');
       btn.className = `${spec.cardClass} pop-in`;
       spec.render(entry, btn, i);
-      ctx.activatable(btn, (hit) => onPick(entry, btn, hit), { dwellMs });
+      if (entry === target) answer = btn;
+      shell.register(ctx.activatable(btn, (hit) => onPick(entry, btn, hit), { dwellMs: spec.dwellMs ?? 900 }));
       shell.gridEl.appendChild(btn);
     });
     ask();
+    shell.after(8000, hint);
+  }
+
+  function hint() {
+    if (!busy) answer.classList.add('is-hint');
   }
 
   function onPick(entry, btn, hit) {
-    if (busy || !target) return;
+    if (busy) return;
     if (entry === target) {
       busy = true;
+      btn.classList.remove('is-hint');
+      btn.classList.add('is-win');
       const win = spec.onWin(entry, btn, hit) || {};
-      ctx.award?.(); // a quiz win is a sticker milestone
+      shell.celebrate(ctx);
       shell.after(win.delayMs ?? 1900, round);
     } else {
       ctx.audio.oops();
       btn.classList.remove('shake');
-      void btn.offsetWidth; // restart the animation
+      void btn.offsetWidth;
       btn.classList.add('shake');
+      if (++misses >= 2) hint();
     }
   }
 
-  shell.onStart(round);
   shell.onReplay(ask);
-  // ▶ Next skips a round the child does not want — even mid-celebration.
-  shell.onNext(() => {
-    if (!target) return;
-    shell.clearTimers();
-    round();
-  });
-
+  shell.onNext(round);
+  round();
   return { round, ask };
 }
 
@@ -225,30 +182,61 @@ function injectShellStyles() {
   const css = document.createElement('style');
   css.id = 'round-styles';
   css.textContent = `
-    .round { height:100%; display:flex; flex-direction:column; align-items:center;
-      justify-content:center; gap:14px; padding:16px; }
-    .round-reveal { display:flex; align-items:center; gap:12px;
-      opacity:0; transform:scale(0.6); transition:opacity .25s ease, transform .25s ease; }
-    .round-reveal.is-on { opacity:1; transform:scale(1); }
-    .round-controls { display:flex; gap:12px; }
-    .round-replay, .round-next { padding:10px 20px; border:none; border-radius:999px;
-      background:var(--accent); font-family:var(--font); font-size:1.1rem; font-weight:800;
-      cursor:pointer; box-shadow:var(--shadow); }
-    @media (hover: hover) {
-      .round-replay:hover, .round-next:hover { transform:scale(1.05); }
+    .round {
+      container-type:size; height:100%; display:flex; flex-direction:column;
+      align-items:center; justify-content:space-evenly; --ink:#173961; --gold:#ffda43;
+      background:
+        radial-gradient(ellipse 70% 24% at 0 107%, color-mix(in srgb,var(--bg1) 20%,transparent) 99%, transparent),
+        radial-gradient(ellipse 90% 20% at 102% 108%, color-mix(in srgb,var(--bg2) 17%,transparent) 99%, transparent),
+        linear-gradient(color-mix(in srgb,var(--bg1) 16%,transparent),transparent 60%);
     }
-    .round-replay:active, .round-next:active { transform:scale(0.95); }
-    .round-grid { display:flex; flex-wrap:wrap; gap:20px; justify-content:center; }
-    .round-chips { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; }
-    .chip-group { display:flex; gap:8px; }
-    /* Surface + text (not hard white) so an inactive chip stays readable on
-       dark themes, matching the home theme chips. */
-    .round-chip { min-height:44px; padding:8px 18px; border:none; border-radius:999px;
-      background:var(--surface); opacity:0.8; font-family:var(--font); font-size:1rem; font-weight:800;
-      color:var(--text); cursor:pointer; box-shadow:var(--shadow); transition:transform .12s ease; }
-    .round-chip.is-active { background:var(--primary); color:#fff; opacity:1; }
-    @media (hover: hover) { .round-chip:hover { transform:scale(1.06); } }
-    .round-chip:active { transform:scale(0.94); }
+    .round button { font-family:var(--font); font-weight:800; color:var(--ink); padding:0;
+      border:none; cursor:pointer; transition:transform .16s ease, box-shadow .16s ease; }
+    .round-hud, .round-controls, .round-grid, .round-reveal, .chip-group, .round-stars {
+      display:flex; justify-content:center; align-items:center; gap:clamp(8px,2.5cqw,24px); }
+    .round-hud { flex-wrap:wrap; row-gap:8px; }
+    .round-stars, .chip-group { gap:2px; border-radius:99px; padding:4px;
+      background:color-mix(in srgb,var(--text) 10%,transparent); }
+    .round-stars { padding:6px 10px; gap:6px; }
+    .round-stars svg { width:clamp(24px,5cqh,38px); fill:#f6fbff; stroke:#8da8ba; }
+    .round-stars .lit { stroke:#e38a15; fill:var(--gold); animation:popIn .32s ease; }
+    .round .round-chip { min-height:44px; min-width:46px; padding:0 clamp(5px,1.4cqw,18px);
+      border-radius:99px; font-size:clamp(.88rem,2.6cqw,1.1rem); color:var(--text); background:none; }
+    .round .round-chip[aria-pressed="true"] { color:var(--ink); background:#fff; box-shadow:0 3px 5px #14345428; }
+    .round-challenge, .round-question { display:flex; flex-direction:column; align-items:center; }
+    .round-challenge { gap:clamp(16px,4cqh,40px); width:100%; }
+    .round-question { gap:clamp(8px,1.7cqh,18px); }
+    .round .big-prompt { padding:0 5px; margin:0; font-size:clamp(1.15rem,min(6.2cqw,6cqh),3.15rem); line-height:1.12; }
+    .round-reveal { --disc:clamp(56px,min(29cqw,17cqh),150px); min-width:var(--disc); height:var(--disc);
+      font-size:calc(.68 * var(--disc)); font-weight:900; line-height:1; background:#fff;
+      color:var(--ink); border-radius:999px; box-shadow:0 5px 0 #b2d3df, 0 10px 19px #1739611c; }
+    .round-grid { --size:clamp(62px,min(29cqw,31cqh),236px); }
+    .round-grid button { display:flex; flex-direction:column; align-items:center; justify-content:center;
+      background:var(--card-bg,#fff); border-radius:calc(.17 * var(--size)); width:var(--size); height:var(--size);
+      border:clamp(3px,.6cqw,7px) solid white; box-shadow:0 6px 0 #b6ccdd, 0 13px 18px #112b5421; }
+    .round-grid .is-hint { outline:5px solid var(--gold); animation:quizHint 1.1s ease-in-out 3; }
+    @keyframes quizHint { 50% { transform:translateY(-6px); } }
+    .round-grid .is-win, .round-grid .is-counted { border-color:#2ed89d; box-shadow:0 6px 0 #129c79, 0 13px 18px #112b5421; }
+    .round-controls button { display:flex; gap:6px; align-items:center; border-radius:99px;
+      font-size:clamp(1rem,3cqh,1.35rem); padding:0 clamp(10px,3cqw,26px); min-height:clamp(44px,8cqh,62px);
+      background:#fff; box-shadow:0 5px 0 #b0d1de,0 9px 12px #17396117; }
+    .round-controls svg { width:1.25em; }
+    .round-controls .round-next { background:var(--gold); box-shadow:0 5px 0 #e29326,0 9px 12px #17396117; }
+    .round-replay:disabled { opacity:.65; cursor:default; }
+    @media (hover:hover) { .round button:enabled:hover { transform:translateY(-3px); } }
+    .round button:enabled:active { transform:translateY(3px) scale(.97); }
+    @container (width < 500px) {
+      .round-stars { flex-basis:100%; background:none; padding:0; }
+    }
+    @container (height < 440px) and (width >= 450px) {
+      .round-hud { gap:6px; }
+      .round-stars { flex-basis:auto; }
+      .round-challenge { flex-direction:row; justify-content:space-evenly; gap:0; }
+      .round-question { width:33%; }
+      .round-grid { --size:min(19cqw,38cqh,152px); gap:1.75cqw; }
+      .round-reveal { --disc:min(14cqw,26cqh); }
+      .round .big-prompt { font-size:clamp(1rem,5.5cqh,1.5rem); }
+    }
   `;
   document.head.appendChild(css);
 }

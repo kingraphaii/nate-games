@@ -4,8 +4,8 @@ export default {
   name: 'Rainbow Fun',
   emoji: '🌈',
   palette: {
-    bg1: '#6dd5ed',
-    bg2: '#b06ab3',
+    bg1: '#0087fa',
+    bg2: '#96f0ff',
     primary: '#ff7a59',
     accent: '#ffd166',
     surface: 'rgba(255,255,255,0.92)',

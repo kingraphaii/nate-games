@@ -19,7 +19,7 @@ export class Background {
     window.addEventListener('resize', this._resize);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this._stop();
-      else if (this.theme) this._start();
+      else this._start();
     });
     this._resize();
   }
@@ -30,10 +30,13 @@ export class Background {
     canvas.height = window.innerHeight * this.dpr;
     canvas.style.width = window.innerWidth + 'px';
     canvas.style.height = window.innerHeight + 'px';
+    this._start();
   }
 
   setTheme(theme) {
+    this._stop();
     this.theme = theme;
+    if (theme.id === 'rainbow') return; // CSS meadow replaces the canvas.
     const { glyphs, density } = theme.background;
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -59,7 +62,7 @@ export class Background {
   }
 
   _start() {
-    if (!this.raf) {
+    if (this.theme && this.theme.id !== 'rainbow' && !this.raf) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this._loop);
     }
@@ -102,6 +105,6 @@ export class Background {
       ctx.restore();
     }
 
-    this.raf = requestAnimationFrame(this._loop);
+    this.raf = this.reduceMotion ? null : requestAnimationFrame(this._loop);
   }
 }

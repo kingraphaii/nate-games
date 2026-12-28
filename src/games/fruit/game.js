@@ -1,68 +1,94 @@
-/**
- * Fruit Slice — a toddler-friendly Fruit Ninja. Nate likes fruit. 🍉
- *
- * Big, juicy fruits arc up from the bottom in slow, gentle tosses. Just *move*
- * the pointer through them to slice — no click or button-hold needed, since
- * little ones aren't reliable with an external mouse yet. Each fruit splits into two
- * halves that tumble away, juice splatters in its color, and a "+N" floats up.
- * Slicing several fruits in one swipe — or in quick succession — builds the
- * shared combo multiplier (×2 → ×5). Now and then a sparkly rainbow fruit
- * drifts by, worth a big bonus.
- *
- * Toddler-friendly on purpose: no bombs, no timer, no way to lose. Missed
- * fruit simply falls back down. It rewards aiming, swiping, and chasing a
- * streak — the same "game feel" as Bubble Pop / Balloon Bash (../../core/juice.js).
- */
-import { Combo, COMBO_COLORS, floatText, pulse, injectJuiceStyles } from '../../core/juice.js';
+/** Slice fruit with a tap or a sweep. Each rainbow fruit earns five extra points. */
+import { scoreBoard } from '../../core/juice.js';
 
-// Each fruit: the emoji to show and the juice color it splatters.
+const leaf = '<path fill="#338439" d="M49 21C45 4 62-3 79 4Q67 26 49 21"/>';
+const citrus = `
+  <circle cx="50" cy="53" r="41" stroke="#fff8e3" stroke-width="5"/>
+  <path d="M50 12V94M9 53H91M21 24L79 82M21 82L79 24" stroke="#fff9db" stroke-width="4"/>`;
+const berry = '<circle r="17" stroke="#5b329a" stroke-width="3"/><ellipse cx="-6" cy="-6" rx="6" ry="4" fill="#fff9"/>';
 const FRUITS = [
-  { emoji: '🍉', color: '#ff5e7e' },
-  { emoji: '🍊', color: '#ff9f43' },
-  { emoji: '🍋', color: '#feca57' },
-  { emoji: '🍎', color: '#ee5253' },
-  { emoji: '🍓', color: '#ff6b81' },
-  { emoji: '🍇', color: '#a55eea' },
-  { emoji: '🥝', color: '#26de81' },
-  { emoji: '🍑', color: '#ff7f50' },
-  { emoji: '🍍', color: '#f9ca24' },
-  { emoji: '🫐', color: '#5f6fd0' },
+  { color: '#fa4b5c', art: `
+    <path fill="#40ad51" d="M2 31H98C98 110 2 110 2 31"/>
+    <path stroke="#fff8cf" stroke-width="4" d="M10 32H90C90 98 10 98 10 32Z"/>
+    <path stroke="#652443" stroke-width="5" stroke-linecap="round" d="M29 47l2-2M70 47l-2-2M50 57v4M47 42v2M59 50l1 2"/>` },
+  { color: '#ff9322', art: citrus },
+  { color: '#fcd321', art: citrus },
+  { color: '#fb3948', art: `
+    <path fill="#6f452c" d="M52 30Q49 11 42 6L36 9Q44 17 45 31"/>
+    <path d="M50 21C5-3-9 60 26 89Q35 97 50 91Q68 98 77 88C108 48 95 0 50 21"/>${leaf}` },
+  { color: '#ff4c5e', art: `
+    <path d="M50 96C31 96-28 15 50 15S69 96 50 96"/>
+    <path stroke="#ffe286" stroke-width="4" stroke-linecap="round" d="M20 43l1 3M33 58l1 3M50 41v4M67 58l-1 3M80 43l-1 3M50 73v4"/>
+    <path fill="#4ab839" d="M17 11L44 15L49 2L57 14L83 8L72 21L82 32L58 27L50 37L40 26L14 32L29 21Z"/>` },
+  { color: '#995ee2', art: `${leaf}
+    <g transform="translate(50 79)">${berry}</g>
+    <g transform="translate(36 56)">${berry}</g><g transform="translate(64 56)">${berry}</g>
+    <g transform="translate(23 34)">${berry}</g><g transform="translate(77 34)">${berry}</g>
+    <g transform="translate(50 34)">${berry}</g>` },
+  { color: '#8cce34', art: `
+    <circle cx="50" cy="53" r="42" stroke="#97572e" stroke-width="8"/>
+    <circle cx="50" cy="53" r="25" fill="none" stroke="#254322" stroke-width="6" stroke-dasharray="3 7"/>
+    <circle cx="50" cy="53" r="15" fill="#f8f9b1"/>` },
+  { color: '#ff8c5e', art: `
+    <path d="M50 95C-31 51 18 5 50 20C84 8 132 54 50 95"/>
+    <path fill="#e95e51" d="M50 20Q81 55 50 95Q68 53 50 20"/>${leaf}` },
+  { color: '#ffca2e', art: `
+    <path fill="#269950" d="M42 43L18 9L40 17L50 0L60 17L82 9L58 43"/>
+    <rect x="18" y="27" width="64" height="71" rx="28"/>
+    <path fill="none" stroke="#ef9222" stroke-width="5" stroke-linejoin="round"
+      d="M30 47l8 6 8-6M55 47l8 6 8-6M42 64l8 6 8-6M30 77l8 6 8-6M55 77l8 6 8-6"/>` },
+  { color: '#557fe4', art: `${leaf}
+    <circle cx="50" cy="56" r="40"/>
+    <path fill="#2449ac" d="M58 23L68 34L82 33L76 45L81 55L65 52L54 60L55 46L43 38L57 35Z"/>` },
 ];
 
-// Tuning knobs.
-const SPAWN_MS = 950;       // base time between tosses
-const MAX_FRUIT = 9;        // cap on concurrent fruit (keeps it calm)
-const MIN_SIZE = 76;        // smallest fruit (px)
-const MAX_SIZE = 118;       // largest fruit (px)
-const GRAVITY = 440;        // px per second^2 — gentle, toddler-paced arcs
-const LAUNCH_MIN = 520;     // slowest upward toss speed (px/s)
-const LAUNCH_MAX = 650;     // fastest upward toss speed (px/s)
-const CLUSTER_CHANCE = 0.4; // chance a toss throws an extra fruit or two
-const SPECIAL_CHANCE = 0.09;// chance a fruit is a rainbow bonus fruit
-const SPECIAL_BONUS = 5;    // extra points a rainbow fruit awards
-const TRAIL_MS = 150;       // how long blade-trail points live
+function fruitArt(def, special) {
+  return `<svg aria-hidden="true" viewBox="0 0 100 100" fill="${def.color}">
+    ${def.art}
+    <path d="M24 41l-2 6" stroke="white" stroke-opacity=".72" stroke-width="7" stroke-linecap="round"/>
+    ${special ? `<g stroke-width="5" fill="none">
+      <path stroke="#ff5489" d="M25 63A25 25 0 0 1 75 63"/>
+      <path stroke="#ffcd32" d="M30 63A20 20 0 0 1 70 63"/>
+      <path stroke="#4add7c" d="M35 63A15 15 0 0 1 65 63"/>
+      <path stroke="#4d99ff" d="M40 63A10 10 0 0 1 60 63"/>
+      <circle fill="white" cx="33" cy="64" r="8"/><circle fill="white" cx="67" cy="64" r="8"/>
+    </g>` : ''}
+  </svg>`;
+}
+
+const MAX_FRUIT = 9;
+const MIN_SIZE = 76;
+const MAX_SIZE = 118;
+const SPECIAL_CHANCE = .09;
+const TRAIL_MS = 160;
 
 export default {
   id: 'fruit',
   title: 'Fruit Slice',
   emoji: '🍉',
-  blurb: 'Wave the mouse to slice the fruit!',
+  blurb: 'Swipe to slice the fruit!',
   tags: ['mouse', 'fruit'],
 
   mount(root, ctx) {
     injectStyles();
-    injectJuiceStyles();
 
     root.innerHTML = `
-      <div class="fruit">
-        <div class="fruit-hud">
-          <span>Sliced: <span id="fr-count">0</span> 🍉</span>
-          <span class="juice-combo" id="fr-combo">
-            <span id="fr-combo-label">×2</span>
-            <span class="meter"><i id="fr-combo-bar"></i></span>
-          </span>
-        </div>
-        <div class="fruit-layer" id="fr-layer">
+      <div class="fruit juice-stage">
+        <svg width="100%" height="100%" aria-hidden="true" style="position:absolute">
+          <svg width="26%" height="33%" x="6%" y="11%" viewBox="70 67 220 80">
+            <path fill="#fff9" d="M83 140Q63 103 112 105Q137 39 191 102Q247 76 246 113Q290 113 278 140Z"/>
+          </svg>
+          <svg width="33%" height="33%" x="61%" y="8%" viewBox="640 46 280 140">
+            <circle fill="#fff6ad" cx="740" cy="115" r="66"/>
+            <path fill="#fffd" d="M706 147Q692 113 761 110Q807 37 846 104Q906 93 906 147Z"/>
+          </svg>
+          <svg width="100%" height="100%" viewBox="0 0 1000 600" preserveAspectRatio="none">
+            <path fill="#96cd60" d="M0 501Q167 321 579 476Q870 274 1000 449V600H0Z"/>
+            <path fill="#b5ec72" d="M0 440Q396 462 616 534Q830 422 1000 468V600H0Z"/>
+            <path fill="#7ac661" d="M0 575Q270 510 609 560Q900 589 1000 525V600H0Z"/>
+          </svg>
+        </svg>
+        <div class="fruit-layer juice-layer" id="fr-layer">
           <canvas class="fruit-blade" id="fr-blade"></canvas>
         </div>
       </div>`;
@@ -71,14 +97,7 @@ export default {
     const layer = root.querySelector('#fr-layer');
     const canvas = root.querySelector('#fr-blade');
     const bctx = canvas.getContext('2d');
-    const countEl = root.querySelector('#fr-count');
-    const hudEl = root.querySelector('.fruit-hud');
-    const comboEl = root.querySelector('#fr-combo');
-    const comboLabel = root.querySelector('#fr-combo-label');
-    const comboBar = root.querySelector('#fr-combo-bar');
-
-    let sliced = 0;
-    const combo = new Combo();
+    const board = scoreBoard(stage, ctx, 'fr');
     const fruits = new Set();
     let rafId = null;
     let lastTime = 0;
@@ -100,7 +119,7 @@ export default {
     window.addEventListener('resize', sizeCanvas);
 
     /** Toss one fruit up from near the bottom with a gentle arc. */
-    function spawnOne() {
+    function spawnOne(lane, lanes, initial = false) {
       if (fruits.size >= MAX_FRUIT) return;
       const rect = layer.getBoundingClientRect();
       if (rect.width === 0) return;
@@ -111,26 +130,30 @@ export default {
 
       const el = document.createElement('div');
       el.className = 'fruit-item' + (special ? ' is-special' : '');
-      el.textContent = special ? '🌈' : def.emoji;
+      el.innerHTML = fruitArt(def, special);
       el.style.width = `${size}px`;
       el.style.height = `${size}px`;
-      el.style.fontSize = `${size * 0.92}px`;
 
-      // Launch from a random spot along the bottom, biased toward the middle.
-      const margin = size;
-      const x = margin + Math.random() * Math.max(1, rect.width - margin * 2);
+      // Choose an apex and flight time, then solve for acceleration and launch speed.
+      // The fruit stays in reach on tall tablets and short landscape screens alike.
+      const available = Math.max(0, rect.width - size);
+      const x = (lane + .15 + Math.random() * .7) / lanes * available;
+      const peak = Math.max(54, (rect.height - 65) * (.58 + Math.random() * .4));
+      const riseTime = 1.45 + Math.random() * .45;
+      const gravity = 2 * peak / (riseTime * riseTime);
+      const t = initial ? .58 : 0;
       const f = {
         el,
-        def,
         special,
         size,
         color: special ? '#ff6bd6' : def.color,
         x,
-        y: rect.height,
-        vx: (Math.random() - 0.5) * 180,
-        vy: -(LAUNCH_MIN + Math.random() * (LAUNCH_MAX - LAUNCH_MIN)),
+        y: rect.height - gravity * (riseTime * t - t * t / 2),
+        vx: (Math.random() - .5) * 135,
+        vy: gravity * (t - riseTime),
+        gravity,
         rot: 0,
-        spin: (Math.random() - 0.5) * 160, // deg/sec
+        spin: board.reduced ? 0 : (Math.random() - .5) * 115,
         sliced: false,
       };
       el.style.transform = `translate(${f.x}px, ${f.y}px)`;
@@ -138,13 +161,9 @@ export default {
       fruits.add(f);
     }
 
-    /** A toss: usually one fruit, sometimes a little cluster for combos. */
-    function toss() {
-      spawnOne();
-      if (Math.random() < CLUSTER_CHANCE) {
-        const extra = 1 + Math.floor(Math.random() * 2);
-        for (let i = 0; i < extra; i++) setTimeout(spawnOne, 120 * (i + 1));
-      }
+    function toss(initial = false) {
+      const count = initial ? 2 : Math.random() < .4 ? 2 : 1;
+      for (let i = 0; i < count; i++) spawnOne(i, count, initial);
     }
 
     /** Slice a fruit: combo, swoosh, splatter, split into halves, score. */
@@ -156,13 +175,7 @@ export default {
       const cx = f.x + f.size / 2;
       const cy = f.y + f.size / 2;
 
-      const { mult, streak, leveledUp } = combo.hit(performance.now());
-      let gained = mult;
-      if (f.special) gained += SPECIAL_BONUS;
-      const before = sliced;
-      sliced += gained;
-      // Every 10th point is a sticker milestone.
-      if (Math.floor(sliced / 10) > Math.floor(before / 10)) ctx.award?.();
+      const mult = board.hit(layer, cx, cy, f.special ? 5 : 0);
 
       ctx.audio.swoosh({ pitch: 1.4 - (f.size - MIN_SIZE) / (MAX_SIZE - MIN_SIZE) * 0.5 });
       // Juice splatter — confetti at the fruit, in its color.
@@ -177,40 +190,17 @@ export default {
 
       splitInHalves(f);
 
-      floatText(layer, cx, cy, `+${gained}`, {
-        color: f.special ? '#ff6bd6' : COMBO_COLORS[mult],
-        size: 0.95 + mult * 0.18 + (f.special ? 0.3 : 0),
-        big: mult >= 3 || f.special,
-      });
-
-      countEl.textContent = String(sliced);
-      pulse(hudEl, 'bump');
-      updateCombo(mult, streak);
-
-      if (f.special) {
-        ctx.audio.cheer();
-        pulse(stage, 'juice-shake');
-        floatText(layer, cx, cy - 38, 'RAINBOW! 🌈', { color: '#ff6bd6', size: 1.15, big: true });
-        ctx.speak('Rainbow fruit! Yummy bonus!');
-      } else if (leveledUp && mult >= 2) {
-        ctx.audio.cheer();
-        pulse(stage, 'juice-shake');
-        pulse(comboEl, 'pop');
-        floatText(layer, cx, cy - 36, `${mult}× COMBO!`, { color: COMBO_COLORS[mult], size: 1.1, big: true });
-        if (mult >= 4) ctx.speak(`${mult} times combo! Super slicer!`);
-      }
+      if (f.special) ctx.speak('Rainbow fruit!');
     }
 
     /** Replace a fruit with two halves that tumble apart and fall away. */
     function splitInHalves(f) {
-      const emoji = f.special ? '🌈' : f.def.emoji;
       for (const side of ['left', 'right']) {
-        const h = document.createElement('div');
-        h.className = `fruit-half ${side}`;
-        h.textContent = emoji;
+        const h = f.el.cloneNode(true);
+        h.classList.replace('fruit-item', 'fruit-half');
+        h.classList.add(side);
         h.style.width = `${f.size}px`;
         h.style.height = `${f.size}px`;
-        h.style.fontSize = `${f.size * 0.92}px`;
         h.style.transform = `translate(${f.x}px, ${f.y}px) rotate(${f.rot}deg)`;
         layer.appendChild(h);
         // Next frame: fling each half outward + down, then fade and remove.
@@ -223,17 +213,6 @@ export default {
         setTimeout(() => h.remove(), 640);
       }
       f.el.remove();
-    }
-
-    /** Show/refresh the combo chip for the current multiplier. */
-    function updateCombo(mult, streak) {
-      if (mult >= 2) {
-        comboLabel.textContent = `×${mult}`;
-        comboEl.classList.add('is-on');
-        comboEl.style.setProperty('--streak', String(streak));
-      } else {
-        comboEl.classList.remove('is-on');
-      }
     }
 
     // ---- Pointer (blade) handling -------------------------------------------
@@ -271,12 +250,13 @@ export default {
     // the gap when it returns.
     function onLeave() {
       prevPt = null;
+      trail = [];
     }
 
     layer.addEventListener('pointerdown', onDown);
     layer.addEventListener('pointermove', onMove);
     layer.addEventListener('pointerleave', onLeave);
-    layer.style.touchAction = 'none';
+    layer.addEventListener('pointercancel', onLeave);
 
     /** Draw the fading blade trail from the recent pointer points. */
     function drawBlade(now) {
@@ -291,24 +271,33 @@ export default {
         const b = trail[i];
         const age = (now - b.t) / TRAIL_MS;      // 0 (fresh) .. 1 (old)
         const k = 1 - age;
-        bctx.strokeStyle = `rgba(255,255,255,${0.85 * k})`;
+        bctx.strokeStyle = `hsla(${(b.t / 4) % 360},98%,69%,${k})`;
         bctx.lineWidth = 2 + 12 * k;             // tapers toward the tail
         bctx.beginPath();
         bctx.moveTo(a.x, a.y);
         bctx.lineTo(b.x, b.y);
         bctx.stroke();
+        bctx.strokeStyle = `rgba(255,255,255,${k})`;
+        bctx.lineWidth = 1 + 5 * k;
+        bctx.stroke();
       }
     }
 
     /** Per-frame loop: fly fruit along their arcs, draw blade, drain combo. */
+    let elapsed = 0;
     function tick(now) {
-      const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
+      const dt = lastTime ? board.speed * Math.min(0.05, (now - lastTime) / 1000) : 0;
       lastTime = now;
       const rect = layer.getBoundingClientRect();
 
       for (const f of fruits) {
-        f.vy += GRAVITY * dt;
+        f.vy += f.gravity * dt;
         f.x += f.vx * dt;
+        // Reflect at the sides so the child can reach every fruit.
+        if (f.x < 0 || f.x > rect.width - f.size) {
+          f.x = Math.max(0, Math.min(f.x, rect.width - f.size));
+          f.vx *= -1;
+        }
         f.y += f.vy * dt;
         f.rot += f.spin * dt;
         f.el.style.transform = `translate(${f.x}px, ${f.y}px) rotate(${f.rot}deg)`;
@@ -321,20 +310,21 @@ export default {
 
       drawBlade(now);
 
-      const ms = performance.now();
-      comboBar.style.transform = `scaleX(${combo.fraction(ms).toFixed(3)})`;
-      if (combo.expire(ms)) comboEl.classList.remove('is-on');
+      board.tick(now);
+      elapsed += dt;
+      if (elapsed >= 1.16 || !fruits.size) {
+        elapsed = 0;
+        toss();
+      }
 
       rafId = requestAnimationFrame(tick);
     }
 
     rafId = requestAnimationFrame(tick);
-    const spawnTimer = setInterval(toss, SPAWN_MS);
-    toss();
+    toss(true);
 
     // CRITICAL: stop timers/RAF, drop listeners, and remove all nodes on exit.
     return () => {
-      clearInterval(spawnTimer);
       if (rafId) cancelAnimationFrame(rafId);
       rafId = null;
       window.removeEventListener('resize', sizeCanvas);
@@ -370,28 +360,18 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'fruit-styles';
   css.textContent = `
-    .fruit { position:relative; height:100%; width:100%; overflow:hidden;
-      background:linear-gradient(180deg, rgba(186,242,210,0.4), rgba(255,247,214,0.12)); }
-    .fruit-hud { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:3;
-      display:flex; align-items:center;
-      padding:8px 20px; border-radius:999px; background:var(--surface); box-shadow:var(--shadow);
-      font-family:var(--font); font-size:clamp(1.1rem,3vw,1.6rem); font-weight:800; color:var(--text);
-      pointer-events:none; white-space:nowrap; }
-    .fruit-hud.bump { animation:frBump .3s ease; }
-    @keyframes frBump { 0%,100%{transform:translateX(-50%) scale(1)} 40%{transform:translateX(-50%) scale(1.18)} }
-    .fruit-layer { position:absolute; inset:0; touch-action:none; }
+    .fruit { background:linear-gradient(#7edaef,#fff4bf 78%); }
+    .fruit-item svg, .fruit-half svg { height:100%; width:100%; }
+    .fruit .is-special { background:conic-gradient(#ff4662,#ffd432,#7bff9e,#47ccff,#a691ff,#ff4662);
+      border-radius:50%; border:4px solid white; box-shadow:0 0 18px 5px #fff9ae; }
     .fruit-blade { position:absolute; inset:0; z-index:4; pointer-events:none; }
     .fruit-item { position:absolute; top:0; left:0; display:flex; align-items:center; justify-content:center;
       line-height:1; user-select:none; cursor:crosshair; will-change:transform; z-index:2;
-      filter:drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
-    .fruit-item.is-special { animation:frShimmer 1.3s ease-in-out infinite;
-      filter:drop-shadow(0 0 10px rgba(255,107,214,0.8)) drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
-    @keyframes frShimmer { 0%,100%{filter:drop-shadow(0 0 8px rgba(255,107,214,0.7)) drop-shadow(0 6px 8px rgba(0,0,0,0.25))}
-      50%{filter:drop-shadow(0 0 16px rgba(120,200,255,0.95)) drop-shadow(0 6px 8px rgba(0,0,0,0.25))} }
+      filter:drop-shadow(0 4px 0 #242e523b) drop-shadow(0 5px 5px #242e5224); }
     .fruit-half { position:absolute; top:0; left:0; display:flex; align-items:center; justify-content:center;
       line-height:1; user-select:none; pointer-events:none; z-index:3; will-change:transform,opacity;
       transition:transform .6s cubic-bezier(.2,.6,.4,1), opacity .6s ease-out;
-      filter:drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
+      filter:drop-shadow(0 4px 0 #242e523b) drop-shadow(0 5px 5px #242e5224); }
     .fruit-half.left  { clip-path:inset(0 50% 0 0); }
     .fruit-half.right { clip-path:inset(0 0 0 50%); }
   `;

@@ -12,7 +12,7 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v7';
+const CACHE = 'little-games-v8';
 
 const ASSETS = [
   './',
@@ -24,6 +24,24 @@ const ASSETS = [
   'assets/maskable-512.png',
   'assets/apple-touch-icon.png',
   'assets/sounds/manifest.json',
+  // Menu art and fonts
+  'assets/book.svg',
+  'assets/sparks.svg',
+  'assets/meadow.webp',
+  'assets/meadow-small.webp',
+  'assets/portraits.webp',
+  'assets/fonts/fredoka.woff2',
+  'assets/fonts/lilita-one.woff2',
+  'assets/games/animals.webp',
+  'assets/games/balloons.webp',
+  'assets/games/bubbles.webp',
+  'assets/games/fruit.webp',
+  'assets/games/letters.webp',
+  'assets/games/match.webp',
+  'assets/games/music.webp',
+  'assets/games/numbers.webp',
+  'assets/games/peekaboo.webp',
+  'assets/games/trace.webp',
   // Core shell
   'src/core/app.js',
   'src/core/audio.js',

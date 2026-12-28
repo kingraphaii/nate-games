@@ -21,6 +21,9 @@ for (const game of GAMES) {
   if (!existsSync(new URL(`../src/games/${game.id}/game.js`, import.meta.url))) {
     errors.push(`game id "${game.id}" does not match a folder src/games/${game.id}/`);
   }
+  if (game.id !== 'stickers' && !existsSync(new URL(`../assets/games/${game.id}.webp`, import.meta.url))) {
+    errors.push(`missing cover for "${game.id}"`);
+  }
   if (!game.blurb) errors.push(`game "${game.id}" is missing a blurb`);
 }
 

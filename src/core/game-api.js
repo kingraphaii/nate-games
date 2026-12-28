@@ -1,12 +1,13 @@
 /**
  * game-api.js — The contract every game implements.
  *
+ * The menu reads the cover from assets/games/<id>.webp.
  * A game is a plain object (or a module's default export) with this shape:
  *
  *   export default {
  *     id:    'animals',                 // unique, url-safe slug (matches folder name)
  *     title: 'Animal Friends',          // shown on the home card
- *     emoji: '🐮',                       // big icon on the home card
+ *     emoji: '🐮',                       // game symbol
  *     blurb: 'Click an animal...',      // one-line description
  *     tags:  ['sounds', 'words'],       // optional, for future filtering
  *

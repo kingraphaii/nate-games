@@ -17,7 +17,7 @@
 import { load, save } from './store.js';
 
 const KEY = 'stickers';
-const EVERY = 3; // awards per unlock
+export const EVERY = 3; // awards per unlock
 
 /**
  * One sticker set per game id. `title`/`emoji` label the book shelf; `set` is

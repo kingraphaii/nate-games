@@ -1,7 +1,7 @@
 /**
  * juice.js — Shared "game feel" helpers for the pop-style games
- * (Bubble Pop, Balloon Bash). Keeps the fun bits — combos, multipliers,
- * floating score popups, little pulses — in one place so both games feel
+ * (Bubble Pop, Balloon Bash and Fruit Slice). Keeps the fun bits — combos, multipliers,
+ * floating score popups, little pulses — in one place so the games feel
  * the same and stay tiny.
  *
  * Asset-free and self-contained: call injectJuiceStyles() once on mount.
@@ -116,11 +116,189 @@ export function injectJuiceStyles() {
       transform-origin:left center; border-radius:999px; }
     .juice-combo.pop { animation:juiceComboPop .35s ease; }
     @keyframes juiceComboPop { 0%,100%{transform:scale(1)} 45%{transform:scale(1.22)} }
-    /* Whole-screen flash + shake for big combo level-ups. */
-    .juice-shake { animation:juiceShake .4s ease; }
-    @keyframes juiceShake {
-      0%,100%{transform:translate(0,0)} 20%{transform:translate(-5px,3px)}
-      40%{transform:translate(5px,-3px)} 60%{transform:translate(-3px,-2px)} 80%{transform:translate(3px,2px)} }
+    .juice-stage { position:relative; width:100%; height:100%; overflow:hidden; isolation:isolate; }
+    .juice-stage svg { pointer-events:none; }
+    .juice-layer { position:absolute; inset:0; touch-action:none; overflow:hidden; }
+    .juice-score, .juice-speed {
+      position:absolute; top:10px; z-index:5; min-height:44px; padding:4px 14px;
+      display:flex; align-items:center; justify-content:center; gap:7px;
+      background:#fff; color:#17395e; font:900 clamp(1rem,2.3vw,1.35rem)/1 var(--font);
+      border-radius:40px; border:0; box-shadow:0 4px #17395e24,0 7px 15px #183a681c;
+    }
+    .juice-score { left:10px; pointer-events:none; }
+    .juice-score svg { width:29px; height:29px; }
+    .juice-speed { right:10px; font-size:1rem; cursor:pointer; }
+    .juice-speed[aria-pressed=true] { background:#ffeb92; }
+    .juice-speed:active { translate:0 3px; }
+    .juice-stage .juice-combo { position:absolute; z-index:5; top:62px; left:10px; margin:0;
+      pointer-events:none; background:#214271; }
+    .juice-target { position:absolute; top:0; left:0; padding:0; border:none; cursor:pointer;
+      will-change:transform; touch-action:none; border-radius:50%; }
+    .juice-target svg { display:block; width:100%; height:100%; overflow:visible; }
+    .juice-target:hover { outline:3px solid #fffb; }
+    .juice-target.is-popped { pointer-events:none; opacity:0; scale:1.35;
+      transition:opacity .18s ease, scale .18s ease; }
+    .juice-stage .juice-float { paint-order:stroke fill; -webkit-text-stroke:5px #163a62;
+      text-shadow:0 4px 0 #163a62; }
   `;
   document.head.appendChild(css);
+}
+
+/** Score, combo, and a persistent half-speed switch for each game. */
+export function scoreBoard(stage, ctx, prefix) {
+  injectJuiceStyles();
+  stage.insertAdjacentHTML('beforeend', `
+    <div class="juice-score">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l4 8 9 1-6.5 6.5L24 28l-8-4-8 4 1.5-9.5L3 12l9-1Z"
+        fill="#ffdb35" stroke="#eb9400" stroke-width="3" stroke-linejoin="round"/></svg>
+      <span id="${prefix}-count" aria-label="Score">0</span>
+    </div>
+    <div class="juice-combo"><span></span><span class="meter"><i></i></span></div>
+    <button class="juice-speed"><span aria-hidden="true">🐢</span> Slow</button>`);
+  const count = stage.querySelector('.juice-score span');
+  const chip = stage.querySelector('.juice-combo');
+  const label = chip.querySelector('span');
+  const bar = chip.querySelector('i');
+  const button = stage.querySelector('.juice-speed');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let slow = ctx.settings.get('slow', reduced);
+  button.setAttribute('aria-pressed', String(slow));
+  button.onclick = () => {
+    slow = !slow;
+    button.setAttribute('aria-pressed', String(slow));
+    ctx.settings.set('slow', slow);
+    ctx.audio.pop();
+  };
+
+  const combo = new Combo();
+  let score = 0;
+  return {
+    reduced,
+    get speed() { return slow ? 0.5 : 1; },
+    tick(now) {
+      if (combo.expire(now)) chip.classList.remove('is-on');
+      if (combo.mult > 1) bar.style.transform = `scaleX(${combo.fraction(now)})`;
+    },
+    hit(layer, x, y, bonus = 0) {
+      const { mult, leveledUp } = combo.hit(performance.now());
+      const gained = mult + bonus;
+      const before = score;
+      score += gained;
+      count.textContent = String(score);
+      pulse(count, 'pop-in');
+      if (Math.floor(score / 10) > Math.floor(before / 10)) ctx.award?.();
+      chip.classList.toggle('is-on', mult > 1);
+      label.textContent = `×${mult}`;
+      if (leveledUp) pulse(chip, 'pop');
+      if (leveledUp || bonus) ctx.audio.cheer();
+      floatText(layer, x, Math.max(50, y), `+${gained}`, {
+        big: mult >= 3 || bonus > 0, color: bonus ? '#ffdf55' : COMBO_COLORS[mult],
+      });
+      return mult;
+    },
+  };
+}
+
+/** Float a set of targets. Each game supplies its own art and pop sound. */
+export function mountFloaters(root, ctx, { scene, prefix, makeTarget, sound }) {
+  root.innerHTML = scene;
+  const stage = root.querySelector('.juice-stage');
+  const layer = stage.querySelector('.juice-layer');
+  const board = scoreBoard(stage, ctx, prefix);
+  const targets = new Set();
+  let width, height, columns, rows, speeds;
+  let raf, lastTime, elapsed = 0;
+
+  function spawn(lane, y) {
+    const el = document.createElement('button');
+    el.className = 'juice-target';
+    const { color, bonus = 0, onPop } = makeTarget(el, ctx);
+    const scale = Math.random();
+    const size = Math.min(width / columns * .9, (height - 52) / rows * .75, 84 + scale * 54);
+    el.style.width = `${size}px`;
+    const t = {
+      el, size, lane, y, phase: Math.random() * Math.PI * 2,
+      vy: speeds[lane],
+    };
+    function pop() {
+      if (!targets.delete(t)) return;
+      const r = el.getBoundingClientRect();
+      const mult = board.hit(layer, t.x + size / 2, t.y + r.height / 2, bonus);
+      sound(ctx, 1.55 - scale * .65, bonus, mult);
+      ctx.confetti(r.left + r.width / 2, r.top + r.height / 2, {
+        count: 16 + mult * 6 + bonus * 4, colors: [color, '#fff', '#ffe052', '#4bddff'],
+      });
+      if (!board.reduced) onPop?.(layer, t.x, t.y, size);
+      el.classList.add('is-popped');
+      el.disabled = true;
+      setTimeout(() => el.remove(), 200);
+    }
+    el.onpointerdown = pop;
+    el.onclick = pop; // keyboard and assistive technology
+    position(t);
+    layer.appendChild(el);
+    targets.add(t);
+  }
+
+  function position(t) {
+    const amplitude = Math.min(18, (width / columns - t.size) * .5);
+    const sway = board.reduced ? 0 : Math.sin(t.phase) * amplitude;
+    t.x = Math.max(0, Math.min(width - t.size, (t.lane + .5) * width / columns - t.size / 2 + sway));
+    t.el.style.transform = `translate(${t.x}px,${t.y}px) rotate(${sway / 3}deg)`;
+  }
+
+  // Fill several lanes on entry and rotation, so there is always something to play.
+  function fill() {
+    if (width === layer.clientWidth && height === layer.clientHeight) return;
+    width = layer.clientWidth;
+    height = layer.clientHeight;
+    columns = Math.max(2, Math.min(7, Math.floor(width / 104)));
+    rows = Math.max(1, Math.min(4, Math.floor(height / 175)));
+    layer.replaceChildren();
+    targets.clear();
+    speeds = Array.from({ length: columns }, () => 23 + Math.random() * 20);
+    for (let i = 0; i < columns; i++) {
+      for (let j = 0; j < rows; j++) {
+        if (rows > 1 && (i + j) % 3 === 0) continue;
+        const offset = i % 2 ? .06 : .24;
+        spawn(i, 54 + (j + offset) * (height - 76) / rows);
+      }
+    }
+  }
+  fill();
+  const observer = new ResizeObserver(fill);
+  observer.observe(layer);
+
+  function tick(now) {
+    const dt = Math.min(.05, (now - (lastTime ?? now)) / 1000) * board.speed;
+    lastTime = now;
+    for (const t of targets) {
+      t.y -= t.vy * dt;
+      t.phase += dt;
+      position(t);
+      if (t.y < -t.size * 1.7) {
+        t.el.remove();
+        targets.delete(t);
+      }
+    }
+    elapsed += dt;
+    if (elapsed >= .65 || targets.size === 0) {
+      elapsed = 0;
+      // Prefer empty lanes. Leave enough space for the previous target.
+      const floor = speeds.map(() => 0);
+      for (const t of targets) floor[t.lane] = Math.max(floor[t.lane], t.y + t.size * 1.35);
+      const space = Math.min(...floor);
+      if (space < height - 28) {
+        const lane = ctx.pick(floor.map((_, i) => i).filter(i => floor[i] === space));
+        spawn(lane, targets.size ? height - 24 : height * .4);
+      }
+    }
+    board.tick(now);
+    raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(raf);
+  };
 }

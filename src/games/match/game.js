@@ -37,38 +37,31 @@ const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'oval', 'diamon
  * subtle darker outline so every shape reads clearly for little eyes.
  */
 function shapeSVG(shape, color, size) {
-  const stroke = 'rgba(0,0,0,0.25)';
-  const sw = 4; // outline width
-  let inner = '';
-  switch (shape) {
-    case 'circle':
-      inner = `<circle cx="50" cy="50" r="40" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`;
-      break;
-    case 'square':
-      inner = `<rect x="14" y="14" width="72" height="72" rx="12" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`;
-      break;
-    case 'triangle':
-      inner = `<polygon points="50,12 90,86 10,86" fill="${color}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      break;
-    case 'star':
-      inner = `<polygon points="50,8 61,38 93,38 67,58 77,90 50,70 23,90 33,58 7,38 39,38" fill="${color}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      break;
-    case 'heart':
-      inner = `<path d="M50 86 C18 62 12 40 28 28 C40 19 50 30 50 36 C50 30 60 19 72 28 C88 40 82 62 50 86 Z" fill="${color}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      break;
-    case 'oval':
-      inner = `<ellipse cx="50" cy="50" rx="42" ry="29" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`;
-      break;
-    case 'diamond':
-      inner = `<polygon points="50,8 88,50 50,92 12,50" fill="${color}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      break;
-    case 'moon':
-      inner = `<path d="M64 10 A43 43 0 1 0 64 90 A34 34 0 1 1 64 10 Z" fill="${color}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      break;
-    default:
-      inner = `<circle cx="50" cy="50" r="40" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`;
-  }
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
+  const pieces = {
+    circle: '<circle cx="50" cy="50" r="40"/>',
+    square: '<rect x="14" y="14" width="72" height="72" rx="12"/>',
+    triangle: '<polygon points="50,12 90,86 10,86"/>',
+    star: '<polygon points="50,8 61,38 93,38 67,58 77,90 50,70 23,90 33,58 7,38 39,38"/>',
+    heart: '<path d="M50 87 C-27 37 24 -5 50 30 C76 -5 127 37 50 87Z"/>',
+    oval: '<ellipse cx="50" cy="50" rx="42" ry="29"/>',
+    diamond: '<polygon points="50,8 88,50 50,92 12,50"/>',
+    moon: '<path d="M63 9 A42 42 0 1 0 89 75 A41 41 0 0 1 63 9Z"/>',
+  };
+  const face = {
+    triangle: 'translate(50 63) scale(.8)',
+    moon: 'translate(29 54) scale(.64) rotate(20)',
+    star: 'translate(50 52) scale(.8)',
+  }[shape] || 'translate(50 50)';
+  return `<svg class="match-piece" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
+    <g fill="${color}" stroke="#3f293c45" stroke-width="4" stroke-linejoin="round">${pieces[shape]}</g>
+    <g transform="${face}" fill="#23223e">
+      <ellipse cx="-10" cy="-2" rx="2.8" ry="4"/><ellipse cx="10" cy="-2" rx="2.8" ry="4"/>
+      <path d="M-5 5q5 7 10 0" fill="none" stroke="#23223e" stroke-width="2.5" stroke-linecap="round"/>
+      <g fill="#fff" opacity=".42">
+        <ellipse cx="-14" cy="5" rx="4" ry="2.5"/><ellipse cx="14" cy="5" rx="4" ry="2.5"/>
+      </g>
+    </g>
+  </svg>`;
 }
 
 export default {
@@ -132,6 +125,7 @@ export default {
 
     const loop = pickOneRound(shell, ctx, {
       choices: makeCards,
+      key: label,
       cardClass: 'match-card',
       render: (card, btn) => {
         btn.innerHTML = shapeSVG(card.shape, card.color.hex, 110);
@@ -140,15 +134,13 @@ export default {
       ask: (target) => {
         // The big reference shape lives in the shell's reveal slot.
         shell.revealEl.innerHTML = shapeSVG(target.shape, target.color.hex, 120);
-        shell.revealEl.classList.add('is-on');
-        shell.setPrompt(`Find the ${label(target)}!`);
-        ctx.speak(`Find the ${label(target)}!`);
+        shell.ask(ctx, `Find the ${label(target)}!`);
       },
       onWin: (card, btn, hit) => {
         ctx.audio.cheer();
         ctx.confetti(hit.x, hit.y);
         btn.classList.add('wiggle');
-        shell.setPrompt(`Yes! ${winName(card)}! 🎉`);
+        shell.setPrompt(`Yes! ${winName(card)}!`);
         ctx.speak(`Yes! ${winName(card)}!`);
         return { delayMs: 1700 };
       },
@@ -163,15 +155,8 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'match-styles';
   css.textContent = `
-    .match .round-reveal { min-height:120px; justify-content:center;
-      filter:drop-shadow(0 8px 16px rgba(0,0,0,0.18)); }
-    .match .round-reveal svg { width:clamp(90px,16vw,130px); height:clamp(90px,16vw,130px); }
-    .match-card { width:clamp(120px,22vw,180px); height:clamp(120px,22vw,180px); border:none;
-      border-radius:32px; background:var(--card-bg, #fff); box-shadow:var(--shadow); cursor:pointer; display:flex;
-      align-items:center; justify-content:center; transition:transform .12s ease; }
-    .match-card:hover { transform:translateY(-6px) scale(1.05); }
-    .match-card:active { transform:scale(0.96); }
-    .match-card svg { width:clamp(80px,15vw,120px); height:clamp(80px,15vw,120px); }
+    .match-piece { width:78%; height:78%; filter:drop-shadow(0 3px 0 #17396136); }
+    .match .round-reveal .match-piece { width:calc(var(--disc) * .8); }
   `;
   document.head.appendChild(css);
 }

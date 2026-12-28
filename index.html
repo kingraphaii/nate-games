@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#6dd5ed" />
+  <meta name="theme-color" content="#0087fa" />
   <title>Little Games 🎮</title>
   <meta name="description" content="Whimsical, touch- and mouse-friendly educational games for little kids." />
   <!-- iOS: allow full-screen "Add to Home Screen" with a themed status bar. -->
@@ -15,6 +15,7 @@
   <!-- PWA: installable web-app manifest + iOS home-screen icon. -->
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -22,44 +23,76 @@
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <!-- Top-right controls, always visible -->
   <div class="controls">
-    <button id="mute-btn" class="icon-btn" aria-pressed="false" title="Mute / unmute">🔊</button>
-    <button id="scroll-btn" class="icon-btn" aria-pressed="true" title="Mouse-scroll: on">🖱️</button>
-    <button id="settings-btn" class="icon-btn" aria-expanded="false" title="Sound settings">⚙️</button>
+    <button id="theme-btn" class="toy" aria-expanded="false" aria-controls="theme-bar" aria-label="Themes">
+      <svg viewBox="0 0 36 30" aria-hidden="true" fill="none" stroke-width="4">
+        <path d="M3 24a15 15 0 0 1 30 0" stroke="#ff546d"/>
+        <path d="M7 24a11 11 0 0 1 22 0" stroke="#ffbd29"/>
+        <path d="M11 24a7 7 0 0 1 14 0" stroke="#00c497"/>
+        <path d="M15 24a3 3 0 0 1 6 0" stroke="#417cff"/>
+      </svg>
+      <span>Themes</span>
+    </button>
+    <button id="mute-btn" class="toy" aria-pressed="false" aria-label="Mute" title="Mute / unmute">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+        <path d="M3 11h5l7-6q2-1 2 2v18q0 3-2 2l-7-6H3q-2 0-2-2v-6q0-2 2-2"/>
+        <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+          <path class="waves" d="M21 11q4 5 0 10M25 6q8 10 0 20"/>
+          <path class="cross" d="m21 12 8 8m0-8-8 8"/>
+        </g>
+      </svg>
+    </button>
+    <button id="settings-btn" class="toy" aria-expanded="false" aria-controls="settings-popover" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+        <path fill-rule="evenodd" d="M13 1h6l1 4 3 1 4-2 4 6-3 3v5l3 3-4 6-4-2-3 2-1 4h-6l-1-4-3-2-4 2-4-6 3-3v-5l-3-3 4-6 4 2 3-1ZM16 10a6 6 0 1 0 0 12 6 6 0 1 0 0-12"/>
+      </svg>
+    </button>
   </div>
-
-  <!-- Sound settings popover (volume + speech voice). Grown-up facing. -->
-  <div id="settings-popover" class="settings-popover" hidden>
+  <nav id="theme-bar" class="popover theme-bar" aria-label="Choose a theme" hidden></nav>
+  <div id="settings-popover" class="popover" hidden>
     <label class="settings-row">
-      <span class="settings-label">🔈 Volume</span>
-      <input id="volume-slider" class="volume-slider" type="range" min="0" max="1" step="0.05" />
+      Volume
+      <input id="volume-slider" type="range" min="0" max="1" step="0.05" />
     </label>
-    <div class="settings-row settings-voice">
-      <span class="settings-label">🗣️ Voice</span>
-      <select id="voice-select" class="voice-select"></select>
-      <button id="voice-test" class="voice-test" title="Hear the voice">👋 Test</button>
-    </div>
+    <label class="settings-row">Voice
+      <select id="voice-select"></select>
+    </label>
+    <button id="voice-test">Test voice</button>
+    <button id="scroll-btn" aria-pressed="true">Mouse scroll</button>
   </div>
 
-  <!-- HOME SCREEN -->
   <main id="home" class="screen">
     <header class="home-header">
-      <h1 class="title">Little Games</h1>
-      <p class="subtitle">Pick a game and have fun! 🎉</p>
+      <a class="toy" id="book" href="#/play/stickers">
+        <img width="42" height="42" src="assets/book.svg" alt="" />
+        <span>Sticker Book</span>
+        <b id="total"></b>
+      </a>
+      <h1 class="title"><span>Little</span> Games</h1>
     </header>
-
-    <nav id="theme-bar" class="theme-bar" aria-label="Choose a background theme"></nav>
-
     <section id="game-grid" class="game-grid" aria-label="Games"></section>
-
-    <footer class="home-footer">Move the mouse, click the pictures, and listen! 🐭🖱️</footer>
+    <footer class="home-footer">
+      <button class="toy" id="surprise">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <g transform="rotate(-15 18 18)">
+            <rect x="3" y="4" width="30" height="30" rx="7" fill="#163873"/>
+            <rect x="3" y="1" width="30" height="29" rx="7" fill="#3260ae"/>
+            <g fill="white">
+              <circle cx="11" cy="9" r="2.7"/><circle cx="25" cy="9" r="2.7"/>
+              <circle cx="18" cy="16" r="2.7"/>
+              <circle cx="11" cy="23" r="2.7"/><circle cx="25" cy="23" r="2.7"/>
+            </g>
+          </g>
+        </svg>
+        Surprise me!
+      </button>
+    </footer>
   </main>
 
   <!-- PLAY SCREEN -->
   <section id="play" class="screen play" hidden>
     <header class="play-bar">
-      <button id="back-btn" class="back-btn" title="Back to games">🏠 <span>Home</span></button>
+      <button id="back-btn" class="toy" aria-label="Home" title="Back to games"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 15 16 2l15 13-3 3-2-2v13h-7V19h-6v10H6V16l-2 2Z"/></svg> <span>Home</span></button>
       <h2 id="game-title" class="play-title"></h2>
       <span class="play-spacer" aria-hidden="true"></span>
     </header>

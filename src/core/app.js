@@ -19,7 +19,7 @@ import { EdgeScroller } from './edge-scroll.js';
 import { makeActivatable } from './activatable.js';
 import { shuffle, pick } from './game-api.js';
 import { load, save } from './store.js';
-import { initStickers, awardSticker } from './stickers.js';
+import { initStickers, awardSticker, stickerState } from './stickers.js';
 
 const STORAGE_KEY = 'nate-games:theme';
 const SCROLL_KEY = 'nate-games:autoscroll';
@@ -43,9 +43,9 @@ class App {
     this.theme = null;
     initStickers({ confetti: (x, y, opts) => this.confetti.burst(x, y, opts), audio });
 
+    this._renderThemeBar();
     this._initTheme();
     this._initAutoScroll();
-    this._renderThemeBar();
     this._renderGrid();
     this._wireChrome();
     this._wireSettings();
@@ -60,11 +60,12 @@ class App {
   // ---- Theme ---------------------------------------------------------------
   _initTheme() {
     const saved = localStorage.getItem(STORAGE_KEY);
-    this.applyTheme(saved ? getTheme(saved) : randomTheme(), false);
+    this.applyTheme(getTheme(saved), false);
   }
 
   applyTheme(theme, persist = true) {
     this.theme = theme;
+    document.documentElement.dataset.theme = theme.id;
     const p = theme.palette;
     const root = document.documentElement.style;
     root.setProperty('--bg1', p.bg1);
@@ -85,16 +86,23 @@ class App {
     if (persist) localStorage.setItem(STORAGE_KEY, theme.id);
     // Update which swatch is active.
     this.themeBar?.querySelectorAll('.theme-chip').forEach((el) => {
-      el.classList.toggle('is-active', el.dataset.theme === theme.id);
+      if (el.dataset.theme) el.setAttribute('aria-pressed', String(el.dataset.theme === theme.id));
     });
   }
 
   _renderThemeBar() {
-    this.themeBar.innerHTML = '';
+    const button = document.getElementById('theme-btn');
+    this._wirePopover(button, this.themeBar);
+    this.themeBar.addEventListener('click', (event) => {
+      if (event.target.closest('button')) {
+        this.closePopover();
+        button.focus();
+      }
+    });
     // Surprise button — random theme.
     const surprise = document.createElement('button');
     surprise.className = 'theme-chip theme-chip--surprise';
-    surprise.innerHTML = '<span class="chip-emoji">🎲</span><span class="chip-label">Surprise</span>';
+    surprise.innerHTML = '<span class="chip-emoji">🎲</span><span class="chip-label">Random theme</span>';
     surprise.title = 'Surprise theme';
     surprise.addEventListener('click', () => {
       audio.unlock();
@@ -130,7 +138,6 @@ class App {
   _setAutoScroll(on, persist = true) {
     this.scroller.setEnabled(on);
     this.scrollBtn.setAttribute('aria-pressed', String(on));
-    this.scrollBtn.classList.toggle('is-off', !on);
     this.scrollBtn.title = on ? 'Mouse-scroll: on' : 'Mouse-scroll: off';
     if (persist) localStorage.setItem(SCROLL_KEY, on ? '1' : '0');
   }
@@ -145,26 +152,27 @@ class App {
 
   // ---- Home grid -----------------------------------------------------------
   _renderGrid() {
-    this.grid.innerHTML = '';
-    for (const game of GAMES) {
+    const games = GAMES.filter(game => game.id !== 'stickers');
+    const start = (game) => {
+      audio.unlock();
+      audio.pop({ pitch: 1.1 });
+      location.hash = `#/play/${game.id}`;
+    };
+    document.getElementById('surprise').addEventListener('click', () => start(pick(games)));
+    for (const game of games) {
       const card = document.createElement('button');
       card.className = 'game-card';
       card.innerHTML = `
-        <span class="game-emoji">${game.emoji}</span>
-        <span class="game-name">${game.title}</span>
-        <span class="game-blurb">${game.blurb || ''}</span>`;
-      card.addEventListener('mouseenter', () => audio.unlock());
-      card.addEventListener('click', () => {
-        audio.unlock();
-        audio.pop({ pitch: 1.1 });
-        location.hash = `#/play/${game.id}`;
-      });
+        <span class="cover"><img alt="" width="352" height="262" src="assets/games/${game.id}.webp" /></span>
+        <span class="game-name">${game.title}</span>`;
+      card.addEventListener('click', () => start(game));
       this.grid.appendChild(card);
     }
   }
 
   // ---- Navigation ----------------------------------------------------------
   _syncFromHash() {
+    this.closePopover?.();
     const m = location.hash.match(/^#\/play\/(.+)$/);
     if (m) {
       const game = getGame(m[1]);
@@ -177,6 +185,11 @@ class App {
     this._closeGame();
     this.play.hidden = true;
     this.home.hidden = false;
+    const count = stickerState().earned.length;
+    document.getElementById('total').textContent = count;
+    document.getElementById('book').setAttribute('aria-label', `Sticker Book, ${count} collected`);
+    this.launcher?.focus({ preventScroll: true });
+    this.launcher = null;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     this._updateScrollFade();
     this.scroller.start(); // mouse-movement scrolling only runs on the home grid
@@ -186,9 +199,11 @@ class App {
     if (this.current?.id === game.id) return;
     this._closeGame();
     this.scroller.stop();
+    if (this.home.contains(document.activeElement)) this.launcher = document.activeElement;
     this.home.hidden = true;
     this.play.hidden = false;
-    this.gameTitle.textContent = `${game.emoji} ${game.title}`;
+    this.gameTitle.textContent = game.title;
+    document.getElementById('back-btn').focus({ preventScroll: true });
     this.playArea.innerHTML = '';
     this.current = game;
 
@@ -231,7 +246,6 @@ class App {
     this.muteBtn.addEventListener('click', () => {
       const muted = this.muteBtn.getAttribute('aria-pressed') !== 'true';
       this.muteBtn.setAttribute('aria-pressed', String(muted));
-      this.muteBtn.textContent = muted ? '🔇' : '🔊';
       audio.setMuted(muted);
     });
     this.scrollBtn.addEventListener('click', () => {
@@ -281,21 +295,36 @@ class App {
     });
     test.addEventListener('click', () => { audio.unlock(); audio.speak("Hello! Let's play!"); });
 
-    const setOpen = (open) => {
-      this.settingsPopover.hidden = !open;
-      this.settingsBtn.setAttribute('aria-expanded', String(open));
-      if (open) { slider.value = String(audio.getVolume()); buildVoices(); }
-    };
-    this.settingsBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      audio.unlock();
-      setOpen(this.settingsPopover.hidden);
+    this._wirePopover(this.settingsBtn, this.settingsPopover, () => {
+      slider.value = String(audio.getVolume());
+      buildVoices();
     });
-    // Close on any tap outside the popover or its button.
+  }
+
+  _wirePopover(button, panel, onOpen) {
+    const close = () => {
+      panel.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      this.closePopover = null;
+    };
+    button.addEventListener('click', () => {
+      const open = panel.hidden;
+      this.closePopover?.();
+      if (!open) return;
+      audio.unlock();
+      onOpen?.();
+      panel.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      this.closePopover = close;
+    });
     document.addEventListener('pointerdown', (e) => {
-      if (this.settingsPopover.hidden) return;
-      if (this.settingsPopover.contains(e.target) || this.settingsBtn.contains(e.target)) return;
-      setOpen(false);
+      if (!panel.hidden && !panel.contains(e.target) && !button.contains(e.target)) close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!panel.hidden && e.key === 'Escape') {
+        close();
+        button.focus();
+      }
     });
   }
 

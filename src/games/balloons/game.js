@@ -1,269 +1,91 @@
-/**
- * Balloon Bash — Bubble Pop's bouncier cousin, because Nate loves balloons. 🎈
- *
- * Bright, glossy balloons (with a little knot and a wiggling string) float up
- * from the bottom, swaying as they climb. Click to BANG them: a sharp pop, a
- * confetti burst, and a "+N" floats up. Popping quickly builds the same combo
- * multiplier as Bubble Pop (×2 → ×5). Every so often a shimmering GOLDEN
- * balloon drifts by — bash it for a big bonus and a cheer.
- *
- * Teaches: pointer tracking, aiming, clicking, and chasing a hot streak.
- * Shares its "game feel" with Bubble Pop via ../../core/juice.js.
- */
-import { Combo, COMBO_COLORS, floatText, pulse, injectJuiceStyles } from '../../core/juice.js';
+/** A balloon party in the hills. Golden balloons earn five extra points. */
+import { mountFloaters } from '../../core/juice.js';
 
-// Opaque, candy-bright balloon colors (paired light/dark for a glossy sheen).
 const COLORS = [
-  { light: '#ff8fab', dark: '#e63462' }, // pink
-  { light: '#7ee8fa', dark: '#1a73a8' }, // sky
-  { light: '#ffd36e', dark: '#f59f00' }, // gold-ish
-  { light: '#9b8cff', dark: '#5f27cd' }, // purple
-  { light: '#7bed9f', dark: '#10ac84' }, // mint
-  { light: '#ff9f7a', dark: '#e8590c' }, // orange
-  { light: '#74b9ff', dark: '#0652dd' }, // blue
+  ['#ff8b9a', '#fb335b'], ['#59edfa', '#008ae4'], ['#9b93ff', '#7748ed'],
+  ['#63fbbc', '#01b78c'], ['#ffb676', '#ff642e'], ['#ff91db', '#ed369d'],
 ];
 
-// Tuning knobs.
-const SPAWN_MS = 760;       // how often a new balloon appears
-const MAX_BALLOONS = 11;    // cap on concurrent balloons
-const MIN_SIZE = 64;        // smallest balloon width (px)
-const MAX_SIZE = 116;       // largest balloon width (px)
-const RISE_MIN = 20;        // slowest rise speed (px per second)
-const RISE_MAX = 44;        // fastest rise speed (px per second)
-const GOLDEN_CHANCE = 0.08; // chance a spawn is a bonus golden balloon
-const GOLDEN_BONUS = 5;     // extra points a golden balloon awards
+const clouds = `
+  <path fill="#fff" d="M25 75C-8 75 0 34 28 39C29-5 88-9 98 30C124 18 140 32 143 45C183 40 183 75 155 75Z"/>
+  <path d="M8 68Q12 75 29 75H154Q170 75 172 63Q131 70 120 60Q88 73 64 63Q37 72 8 68" fill="#d9f4ff"/>`;
+
+const scene = `
+  <div class="balloons juice-stage">
+    <style>
+      .balloons { background:linear-gradient(#6bc9ff,#acecfe 60%,#fff7bd); }
+      .balloon { aspect-ratio:5/6; background:radial-gradient(ellipse at 33% 18%,
+        var(--balloon-highlight),var(--balloon-color) 70%,color-mix(in srgb,var(--balloon-color),#452463 25%));
+        box-shadow:inset 0 -5px 4px #6211451a,inset 0 0 10px #fffa,0 7px 10px #19396425;
+        border-radius:50% 50% 50% 50% / 44% 44% 56% 56%; }
+      .balloon.is-golden { box-shadow:0 0 20px 5px #fff7ad,inset 0 0 8px white; }
+    </style>
+    <svg aria-hidden="true" width="100%" height="100%" style="position:absolute">
+      <svg width="23%" height="30%" y="2%" x="3%" viewBox="0 0 180 80">${clouds}</svg>
+      <svg width="17%" height="26%" y="31%" x="74%" viewBox="0 0 180 80">${clouds}</svg>
+      <svg width="13%" height="18%" y="42%" x="28%" viewBox="0 0 180 80">${clouds}</svg>
+      <svg width="100%" height="28%" y="72%" viewBox="0 0 1000 200" preserveAspectRatio="none">
+        <path fill="#82ceac" d="M0 39Q127-50 390 94Q675 221 1000 20V200H0Z"/>
+        <path fill="#9add75" d="M0 174Q202 124 402 129Q802-65 1000 65V200H0Z"/>
+        <path fill="#bcf16e" d="M0 77Q143 36 581 141Q740 180 1000 89V200H0Z"/>
+        <path fill="#86d963" d="M0 178Q200 91 424 156T1000 136V200H0Z"/>
+      </svg>
+      <svg width="100%" height="20%" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMin meet">
+        <path fill="none" stroke="#486e95" stroke-width="3" d="M-10 0Q240 150 500-8Q760 150 1010 0"/>
+        ${Array.from({ length: 20 }, (_, i) => {
+          const t = (i % 10 + .5) / 10;
+          const y = 300 * t * (1 - t) - 8;
+          return `<path fill="${COLORS[i % COLORS.length][1]}" stroke="#fff" stroke-width="3"
+            transform="translate(${i * 50 + 25} ${y}) rotate(${32 - 64 * t})" d="M-19 0H19L0 49Z"/>`;
+        }).join('')}
+      </svg>
+    </svg>
+    <div class="balloons-layer juice-layer"></div>
+  </div>`;
+
+function makeTarget(el, ctx) {
+  const golden = Math.random() < .1;
+  const [light, color] = golden ? ['#ffff89', '#ffbc00'] : ctx.pick(COLORS);
+  const eyes = ctx.pick([
+    '<ellipse cx="30" cy="58" rx="5" ry="7"/><ellipse cx="70" cy="58" rx="5" ry="7"/>',
+    '<path d="M23 60q7-12 14 0M63 60q7-12 14 0" fill="none" stroke="#29254d" stroke-width="5" stroke-linecap="round"/>',
+    '<ellipse cx="30" cy="58" rx="5" ry="7"/><path d="M64 58L76 55L76 60Z"/>',
+  ]);
+  el.classList.add('balloon');
+  if (golden) el.classList.add('is-golden');
+  el.setAttribute('aria-label', golden ? 'Pop the golden balloon' : 'Pop the balloon');
+  el.style.setProperty('--balloon-highlight', light);
+  el.style.setProperty('--balloon-color', color);
+  el.innerHTML = `
+    <svg aria-hidden="true" viewBox="0 0 100 120" fill="#29254d">
+      <path d="M50 124c16 14-17 28 0 44" fill="none" stroke="#31518288" stroke-width="2"/>
+      <path fill="${color}" d="M50 115L42 127Q50 131 58 127Z"/>
+      <path d="M13 39Q18 22 32 16" fill="none" stroke="#fffd" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="42" cy="12" r="3.5" fill="white"/>
+      ${golden ? `<path fill="#fffdf0" stroke="#fb8d00" stroke-width="3" stroke-linejoin="round"
+        d="M50 15L62 40L91 44L70 65L75 94L50 81L25 94L30 65L9 44L38 40Z"/>` : ''}
+      ${eyes}
+      <path d="M40 65H60C60 82 40 82 40 65"/>
+      <path d="M44 74Q50 69 56 74Q50 81 44 74" fill="#ff8897"/>
+      <g fill="#ff9095"><ellipse cx="22" cy="69" rx="7" ry="4"/><ellipse cx="78" cy="69" rx="7" ry="4"/></g>
+    </svg>`;
+  return { color, bonus: golden ? 5 : 0 };
+}
 
 export default {
   id: 'balloons',
   title: 'Balloon Bash',
   emoji: '🎈',
-  blurb: 'Bash balloons, chase golden ones!',
+  blurb: 'Pop the golden balloons!',
   tags: ['mouse', 'colors'],
 
   mount(root, ctx) {
-    injectStyles();
-    injectJuiceStyles();
-
-    root.innerHTML = `
-      <div class="balloons">
-        <div class="balloons-hud">
-          <span>Popped: <span id="bal-count">0</span> 🎈</span>
-          <span class="juice-combo" id="bal-combo">
-            <span id="bal-combo-label">×2</span>
-            <span class="meter"><i id="bal-combo-bar"></i></span>
-          </span>
-        </div>
-        <div class="balloons-layer" id="bal-layer"></div>
-      </div>`;
-
-    const stage = root.querySelector('.balloons');
-    const layer = root.querySelector('#bal-layer');
-    const countEl = root.querySelector('#bal-count');
-    const hudEl = root.querySelector('.balloons-hud');
-    const comboEl = root.querySelector('#bal-combo');
-    const comboLabel = root.querySelector('#bal-combo-label');
-    const comboBar = root.querySelector('#bal-combo-bar');
-
-    let popped = 0;
-    const combo = new Combo();
-    const balloons = new Set();
-    let rafId = null;
-    let lastTime = 0;
-
-    /** Make one balloon below the play area and let it rise. */
-    function spawn() {
-      if (balloons.size >= MAX_BALLOONS) return;
-      const rect = layer.getBoundingClientRect();
-      if (rect.width === 0) return;
-
-      const size = MIN_SIZE + Math.random() * (MAX_SIZE - MIN_SIZE);
-      const golden = Math.random() < GOLDEN_CHANCE;
-      const c = golden ? null : ctx.pick(COLORS);
-
-      const el = document.createElement('button');
-      el.className = 'balloon' + (golden ? ' is-golden' : '');
-      el.style.width = `${size}px`;
-      el.style.height = `${size * 1.22}px`; // balloons are a touch taller than wide
-      if (golden) {
-        el.style.background = `radial-gradient(circle at 34% 26%,
-          #fff3c4 0%, #ffe066 30%, #ffd000 60%, #f0a500 100%)`;
-        el.style.boxShadow = `inset 0 0 22px rgba(255,255,255,0.6),
-          0 0 24px rgba(255,208,0,0.6), 0 8px 20px rgba(0,0,0,0.22)`;
-      } else {
-        el.style.background = `radial-gradient(circle at 34% 26%,
-          rgba(255,255,255,0.9) 0%, ${c.light} 26%, ${c.dark} 100%)`;
-        el.style.boxShadow = `inset -6px -8px 16px rgba(0,0,0,0.18),
-          inset 6px 6px 14px rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.2)`;
-      }
-      // The string hangs from the knot and wiggles as the balloon sways.
-      el.innerHTML = `<span class="balloon-string"></span>`;
-
-      const b = {
-        el,
-        size,
-        golden,
-        color: golden ? '#ffd000' : c.dark,
-        x: Math.random() * Math.max(1, rect.width - size),
-        y: rect.height,
-        vy: RISE_MIN + Math.random() * (RISE_MAX - RISE_MIN),
-        swayAmp: 14 + Math.random() * 24,
-        swayFreq: 0.5 + Math.random() * 0.8,
-        phase: Math.random() * Math.PI * 2,
-        baseX: 0,
-        popping: false,
-      };
-      b.baseX = b.x;
-      el.style.transform = `translate(${b.x}px, ${b.y}px)`;
-
-      el.addEventListener('pointerdown', (e) => pop(b, e));
-      layer.appendChild(el);
-      balloons.add(b);
-    }
-
-    /** Bash a balloon: combo, bang, confetti, floating score, then remove it. */
-    function pop(b, e) {
-      if (b.popping) return;
-      b.popping = true;
-
-      // Bigger balloons bang lower and fatter.
-      const t = (b.size - MIN_SIZE) / (MAX_SIZE - MIN_SIZE);
-      const pitch = 1.5 - t * 0.7;
-
-      const { mult, streak, leveledUp } = combo.hit(performance.now());
-      let gained = mult;
-      if (b.golden) gained += GOLDEN_BONUS; // bonus on top of the multiplier
-      const before = popped;
-      popped += gained;
-      // Every 10th point is a sticker milestone.
-      if (Math.floor(popped / 10) > Math.floor(before / 10)) ctx.award?.();
-
-      ctx.audio.burst({ pitch, volume: b.golden ? 0.6 : 0.5 });
-      ctx.confetti(e.clientX, e.clientY, {
-        count: (b.golden ? 48 : 24) + mult * 10,
-        colors: b.golden
-          ? ['#ffd000', '#fff3c4', '#ffe066', '#f0a500', '#ffffff']
-          : [b.color, '#ffffff', COLORS[0].light, COLORS[2].light],
-      });
-
-      const fx = b.x + b.size / 2;
-      const fy = b.y + b.size * 0.5;
-      floatText(layer, fx, fy, `+${gained}`, {
-        color: b.golden ? '#ffd000' : COMBO_COLORS[mult],
-        size: 0.95 + mult * 0.18 + (b.golden ? 0.3 : 0),
-        big: mult >= 3 || b.golden,
-      });
-
-      balloons.delete(b);
-      b.el.classList.add('is-popped');
-      setTimeout(() => b.el.remove(), 200);
-
-      countEl.textContent = String(popped);
-      pulse(hudEl, 'bump');
-      updateCombo(mult, streak);
-
-      if (b.golden) {
-        ctx.audio.cheer();
-        pulse(stage, 'juice-shake');
-        floatText(layer, fx, fy - 38, 'GOLDEN! ✨', { color: '#ffd000', size: 1.15, big: true });
-        ctx.speak('Golden balloon! Bonus!');
-      } else if (leveledUp && mult >= 2) {
-        ctx.audio.cheer();
-        pulse(stage, 'juice-shake');
-        pulse(comboEl, 'pop');
-        floatText(layer, fx, fy - 36, `${mult}× COMBO!`, {
-          color: COMBO_COLORS[mult], size: 1.1, big: true,
-        });
-        if (mult >= 4) ctx.speak(`${mult} times combo! Wow!`);
-      }
-    }
-
-    /** Show/refresh the combo chip for the current multiplier. */
-    function updateCombo(mult, streak) {
-      if (mult >= 2) {
-        comboLabel.textContent = `×${mult}`;
-        comboEl.classList.add('is-on');
-        comboEl.style.setProperty('--streak', String(streak));
-      } else {
-        comboEl.classList.remove('is-on');
-      }
-    }
-
-    /** Per-frame loop: rise, sway, retire stray balloons, drain the combo meter. */
-    function tick(now) {
-      const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
-      lastTime = now;
-
-      for (const b of balloons) {
-        b.y -= b.vy * dt;
-        b.phase += b.swayFreq * dt;
-        b.x = b.baseX + Math.sin(b.phase) * b.swayAmp;
-        // A little tilt in the sway direction sells the floaty feel.
-        const tilt = Math.cos(b.phase) * 6;
-        b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${tilt}deg)`;
-
-        if (b.y < -b.size * 1.5) {
-          b.el.remove();
-          balloons.delete(b);
-        }
-      }
-
-      const ms = performance.now();
-      comboBar.style.transform = `scaleX(${combo.fraction(ms).toFixed(3)})`;
-      if (combo.expire(ms)) comboEl.classList.remove('is-on');
-
-      rafId = requestAnimationFrame(tick);
-    }
-
-    rafId = requestAnimationFrame(tick);
-    const spawnTimer = setInterval(spawn, SPAWN_MS);
-    spawn();
-
-    // CRITICAL: stop everything and drop all nodes on exit.
-    return () => {
-      clearInterval(spawnTimer);
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = null;
-      for (const b of balloons) b.el.remove();
-      balloons.clear();
-    };
+    return mountFloaters(root, ctx, {
+      scene, prefix: 'bal', makeTarget,
+      sound(ctx, pitch, bonus) {
+        ctx.audio.burst({ pitch, volume: bonus ? .6 : .5 });
+        if (bonus) ctx.speak('Golden balloon!');
+      },
+    });
   },
 };
-
-function injectStyles() {
-  if (document.getElementById('balloons-styles')) return;
-  const css = document.createElement('style');
-  css.id = 'balloons-styles';
-  css.textContent = `
-    .balloons { position:relative; height:100%; width:100%; overflow:hidden;
-      background:linear-gradient(180deg, rgba(255,225,240,0.4), rgba(220,240,255,0.08)); }
-    .balloons-hud { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:2;
-      display:flex; align-items:center;
-      padding:8px 20px; border-radius:999px; background:var(--surface); box-shadow:var(--shadow);
-      font-family:var(--font); font-size:clamp(1.1rem,3vw,1.6rem); font-weight:800; color:var(--text);
-      pointer-events:none; white-space:nowrap; }
-    .balloons-hud.bump { animation:balBump .3s ease; }
-    @keyframes balBump { 0%,100%{transform:translateX(-50%) scale(1)} 40%{transform:translateX(-50%) scale(1.18)} }
-    .balloons-layer { position:absolute; inset:0; }
-    /* Balloon: rounded top, gently pinched bottom, with a knot drawn below. */
-    .balloon { position:absolute; top:0; left:0; padding:0; border:none; cursor:pointer;
-      will-change:transform; touch-action:none; transform-origin:center 60%;
-      border-radius:50% 50% 50% 50% / 55% 55% 46% 46%;
-      transition:transform .2s ease, opacity .2s ease; }
-    /* The knot: a little triangle poking out the bottom. */
-    .balloon::after { content:''; position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
-      width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent;
-      border-top:9px solid rgba(0,0,0,0.18); }
-    .balloon.is-golden::after { border-top-color:#f0a500; }
-    /* The string: a thin line hanging from the knot, swaying with a curve. */
-    .balloon-string { position:absolute; left:50%; top:100%; width:2px; height:46px;
-      transform:translateX(-50%); border-radius:2px;
-      background:linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.05));
-      pointer-events:none; transform-origin:top center; animation:balString 2.2s ease-in-out infinite; }
-    @keyframes balString { 0%,100%{transform:translateX(-50%) rotate(-7deg)} 50%{transform:translateX(-50%) rotate(7deg)} }
-    .balloon.is-golden { animation:balShimmer 1.6s ease-in-out infinite; }
-    @keyframes balShimmer { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.25)} }
-    .balloon.is-popped { transform-origin:center; opacity:0; transform:scale(1.5) rotate(8deg); pointer-events:none; }
-    .balloon.is-popped .balloon-string { opacity:0; }
-  `;
-  document.head.appendChild(css);
-}

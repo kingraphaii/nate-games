@@ -11,7 +11,7 @@
  *      (Checks commits only — commit first, then run.)
  *
  * The precache set is: index.html, manifest.webmanifest, everything in css/,
- * every .js under src/, every .png under assets/, and every audio file under
+ * every .js under src/, icons, game art and fonts under assets/, and every audio file under
  * assets/sounds/. assets/private/ is ignored (gitignored personal files).
  */
 import { execFileSync } from 'node:child_process';
@@ -52,9 +52,11 @@ const soundsManifest = 'assets/sounds/manifest.json';
 const expected = [
   'index.html',
   'manifest.webmanifest',
+  'assets/book.svg',
+  'assets/sparks.svg',
   ...walk('css', () => true),
   ...walk('src', (f) => f.endsWith('.js')),
-  ...walk('assets', (f) => f.endsWith('.png') || /\.(mp3|m4a|ogg|wav)$/.test(f)),
+  ...walk('assets', (f) => /\.(png|webp|woff2|mp3|m4a|ogg|wav)$/.test(f)),
   ...(existsSync(path.join(root, soundsManifest)) ? [soundsManifest] : []),
 ];
 
