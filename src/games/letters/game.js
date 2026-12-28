@@ -51,7 +51,7 @@ const LETTERS = [
 const POOLS = { af: 6, am: 13, all: 26 };
 
 // Bright card backgrounds, cycled so each choice is easy to tell apart.
-const CARD_COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#9775fa', '#ff922b'];
+const CARD_COLORS = ['#e43a61', '#0875cb', '#008568'];
 
 export default {
   id: 'letters',
@@ -104,8 +104,8 @@ export default {
         btn.setAttribute('aria-label', `Letter ${entry.letter}`);
       },
       ask: (target) => {
-        shell.setPrompt(`Find the letter ${glyph(target)}!`);
-        ctx.speak(`Find the letter ${target.letter}!`);
+        shell.ask(ctx, `Find the letter ${glyph(target)}!`, `Find the letter ${target.letter}!`);
+        shell.revealEl.textContent = glyph(target);
       },
       onWin: (entry, btn, hit) => {
         ctx.audio.cheer();
@@ -113,10 +113,9 @@ export default {
         btn.classList.add('wiggle');
 
         // Reveal the phonics: letter, its sound, and an example word + picture.
-        shell.setPrompt(`${glyph(entry)} says “${entry.sound}” — ${entry.word}!`);
+        shell.setPrompt(`${glyph(entry)} says “${entry.sound}”!`);
         shell.revealEl.innerHTML = `<span class="reveal-emoji">${entry.emoji}</span>
           <span class="reveal-word">${entry.word}</span>`;
-        shell.revealEl.classList.add('is-on');
         // A tuned recorded phonics clip if we have it; otherwise the spoken
         // cadence (name, sound twice, word) — the original, unchanged with no files.
         const played = ctx.audio.playSample?.(phonicsUrl(entry), {
@@ -137,17 +136,16 @@ function injectStyles() {
   const css = document.createElement('style');
   css.id = 'letters-styles';
   css.textContent = `
-    .letters .round-reveal { min-height:60px; }
-    .reveal-emoji { font-size:clamp(2.6rem,7vw,3.6rem); line-height:1; }
-    .reveal-word { font-family:var(--font); font-weight:800; color:var(--text);
-      font-size:clamp(1.4rem,4vw,2rem); }
-    .letter-card { width:clamp(110px,20vw,170px); height:clamp(110px,20vw,170px); border:none;
-      border-radius:30px; background:var(--card, var(--primary)); color:#fff; cursor:pointer;
-      box-shadow:var(--shadow); font-family:var(--font); font-weight:800;
-      font-size:clamp(4rem,11vw,7rem); line-height:1; text-shadow:0 4px 0 rgba(0,0,0,0.18);
-      display:flex; align-items:center; justify-content:center; transition:transform .12s ease; }
-    .letter-card:hover { transform:translateY(-6px) scale(1.05); }
-    .letter-card:active { transform:scale(0.95); }
+    .letters .round-reveal { padding:0 .32em; }
+    .letters .reveal-word { font-size:.55em; }
+    @container (height < 440px) and (width >= 450px) {
+      .letters .round-reveal { font-size:min(7cqw,16cqh); gap:1cqw; }
+    }
+    .round-grid .letter-card {
+      background:linear-gradient(#ffffff24,transparent 55%),var(--card);
+      box-shadow:0 6px 0 #b6ccdd,0 13px 18px #112b5421,inset 0 -6px #0002,inset 0 6px #fff2;
+      color:#fff; font-size:calc(.64 * var(--size)); line-height:1;
+      text-shadow:0 4px 0 #0003; }
   `;
   document.head.appendChild(css);
 }
