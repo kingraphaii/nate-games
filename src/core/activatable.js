@@ -27,6 +27,7 @@ export function makeActivatable(el, onActivate, opts = {}) {
   let ring = null;   // <svg> progress overlay, created lazily on first dwell
   let rect = null;   // the traced <rect> inside it
   let anim = null;   // the running Web Animation
+  let visited = false; // one hover timer per visit
   let fired = false; // brief guard against a click + dwell double-fire
   let cooldown = null; // timer that releases `fired` so the element can re-fire
 
@@ -42,6 +43,7 @@ export function makeActivatable(el, onActivate, opts = {}) {
 
   function fire(via, ev) {
     if (fired) return;
+    visited = true;
     fired = true;
     cancel();
     const c = ev ? { x: ev.clientX, y: ev.clientY } : centerOf();
@@ -105,14 +107,20 @@ export function makeActivatable(el, onActivate, opts = {}) {
     anim.onfinish = () => fire('dwell');
   }
 
-  // Dwell only makes sense for a hovering pointer (mouse/trackpad/pen). On touch
-  // a tap fires enter→leave instantly, which would just flash the ring — so we
-  // skip it and let the plain click handler activate instead.
-  function onEnter(e) { if (e.pointerType === 'mouse' || e.pointerType === 'pen') start(); }
-  function onLeave() { if (!fired) cancel(); }
+  // A layout change can send pointerenter to a stationary pointer.
+  // Wait for movement on the target before starting its one dwell timer.
+  function onMove(e) {
+    if (visited || fired || el.disabled || (e.pointerType !== 'mouse' && e.pointerType !== 'pen')) return;
+    visited = true;
+    start();
+  }
+  function onLeave() {
+    visited = false;
+    cancel();
+  }
   function onClick(e) { fire('click', e); }
 
-  el.addEventListener('pointerenter', onEnter);
+  el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerleave', onLeave);
   el.addEventListener('pointercancel', onLeave);
   el.addEventListener('click', onClick);
@@ -120,7 +128,7 @@ export function makeActivatable(el, onActivate, opts = {}) {
   return function dispose() {
     clearTimeout(cooldown);
     cancel();
-    el.removeEventListener('pointerenter', onEnter);
+    el.removeEventListener('pointermove', onMove);
     el.removeEventListener('pointerleave', onLeave);
     el.removeEventListener('pointercancel', onLeave);
     el.removeEventListener('click', onClick);
