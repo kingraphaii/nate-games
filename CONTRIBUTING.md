@@ -7,7 +7,7 @@ modules and the browser. Two things you'll add most often: **games** and **theme
 
 ## Add a new game
 
-A game is one folder with one file.
+Each game has a module and a cover illustration.
 
 ### 1. Create the folder + file
 
@@ -22,8 +22,8 @@ src/games/<your-id>/game.js
 export default {
   id: 'dino',                       // unique, matches the folder name
   title: 'Dino Stomp',              // shown on the home card
-  emoji: '🦕',                       // big icon on the card
-  blurb: 'Stomp the dinos!',        // one-line description (optional)
+  emoji: '🦕',                       // game symbol
+  blurb: 'Stomp the dinos!',        // one-line description
   tags: ['mouse'],                  // optional, for future filtering
 
   // Build your UI inside `root` (an empty <div> that fills the play area).
@@ -46,7 +46,12 @@ export default {
 };
 ```
 
-### 3. Register it — three places
+### 3. Add a cover
+
+Save a WebP illustration at `assets/games/<your-id>.webp`. Use a 4:3 picture without text.
+The menu shows the title below the picture.
+
+### 4. Register the game
 
 1. Open `src/games/index.js`, import your game, and add it to the `GAMES` array:
 
@@ -56,7 +61,7 @@ import dino from './dino/game.js';
 export const GAMES = [animals, bubbles, match, dino].map(assertValidGame);
 ```
 
-2. Add the file to the `ASSETS` list in `sw.js` (so it works offline).
+2. Add the module and cover to the `ASSETS` list in `sw.js` (so it works offline).
 3. Bump the `CACHE` constant in `sw.js` (e.g. `little-games-v2` → `little-games-v3`)
    so installed apps pick up the change.
 
@@ -83,8 +88,7 @@ the build. The game appears on the home screen automatically. Refresh the page.
 
 For a round-based quiz game (prompt → choices → cheer → next round), build on
 `core/round.js` (`quizShell` + `pickOneRound`) instead of hand-rolling the
-frame — it manages the tap-to-start gate, the 🔊/▶ buttons, and round timers
-that must not outlive the game. `src/games/animals/game.js` is the reference.
+frame. It manages the first question, hints, replay, progress and timers. `src/games/animals/game.js` is the reference.
 
 ### Game rules of thumb (this is for a 3-year-old)
 
@@ -93,9 +97,8 @@ that must not outlive the game. `src/games/animals/game.js` is the reference.
   scary buzzer or a "game over."
 - **No copyrighted assets.** Use emoji, inline SVG, CSS, and synthesized audio.
 - **Clean up** in your returned cleanup function so the game can be reopened endlessly.
-- Gate any **speech/audio** behind the first user tap (browsers block autoplay). The
-  app unlocks audio on the first click globally; for speech-on-load, mirror the
-  "Tap to start!" pattern in the animals game.
+- Show a visual prompt on direct links. Start audio after the first user action.
+  Use `shell.ask` for the prompt and `shell.onReplay` for the replay button.
 - Reuse the shared CSS helpers: `.big-prompt`, `.pop-in`, `.wiggle`, `.shake`, and the
   CSS variables `--primary --accent --surface --text --shadow --font --radius`.
 - Scope your injected CSS under a root class (e.g. `.dino`) so games don't collide.
@@ -140,7 +143,7 @@ import ocean from './ocean.js';
 export const THEMES = [rainbow, batRacers, bluePup, webHero, nightHeroes, ocean];
 ```
 
-The theme appears as a chip on the home screen and is picked up by 🎲 Surprise.
+The Themes menu and Random theme button use this list.
 Like games, theme files must also be added to `ASSETS` in `sw.js` with a
 `CACHE` bump — CI enforces it.
 
@@ -160,6 +163,7 @@ python3 -m http.server 8000   # → http://localhost:8000
 Run the same checks CI runs (plain node, no install):
 
 ```bash
+node --test tools/pointer.test.mjs
 node tools/smoke.mjs      # registries load, ids unique, palettes complete
 node tools/check-sw.mjs   # sw.js ASSETS complete + CACHE bumped (checks commits)
 ```
