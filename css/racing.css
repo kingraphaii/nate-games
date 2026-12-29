@@ -31,134 +31,226 @@
   border: 4px solid white;
 }
 
-/* A starting grid at the edge of the chosen landscape. */
+/* Extend the panorama behind the game's own header. */
+.play:has(.r-garage:not([hidden])) .play-bar {
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+}
+.play-area:has(.r-garage:not([hidden])) { margin: 0; border-radius: 0; }
+.play:has(.rally) .play-title { transform: translateX(-50%) skew(-8deg); }
+@media (min-width: 560px) {
+  .play:has(.r-garage:not([hidden])) .play-title::before,
+  .play:has(.r-garage:not([hidden])) .play-title::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -1.25em;
+    width: 1em;
+    background: url(../assets/racing/star.webp) center / contain no-repeat;
+    transform: rotate(-12deg);
+  }
+  .play:has(.r-garage:not([hidden])) .play-title::after { left: auto; right: -1.25em; transform: rotate(12deg); }
+}
 .r-garage {
+  --space: min(1.6cqw, 2cqh);
+  --edge: min(2.8cqw, 5cqh);
+  --rim: clamp(2px, .46cqh, 5px);
+  --horizon: 45%;
   position: absolute;
   inset: 0;
+  isolation: isolate;
   display: grid;
-  justify-items: center;
-  align-items: center;
-  grid-template-rows: 22% 39% 21% 18%;
-  background: var(--sky) center top / max(100%, 156cqh) 38% no-repeat,
-    linear-gradient(#8c98aa 36%, #5c6880 60%, #334566 100%);
+  padding: calc(var(--top) + var(--button) + 1.5cqh) max(var(--edge), env(safe-area-inset-right))
+    max(3cqh, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  grid-template: "stage picker" minmax(0, 1fr)
+    "modes picker" max(52px, 13%)
+    "courses courses" max(62px, 27%) / 60% 38%;
+  justify-content: space-between;
+  row-gap: 2cqh;
+  background: #164999 var(--sky) center top / max(100%, 182cqh) var(--horizon) no-repeat;
+  overflow: clip;
 }
-.r-garage::before {
+.r-garage::before, .r-garage::after {
   content: '';
   position: absolute;
-  inset: 38% 0 auto;
-  height: 2%;
-  background: repeating-linear-gradient(to right, #ff394b 0 4%, white 4% 8%);
-  box-shadow: 0 3px #3b4a6677;
+  z-index: -1;
+  inset: var(--horizon) 0 0;
+}
+.r-garage::before {
+  background: repeating-linear-gradient(90deg, #ff4557 0 4%, #fff 4% 8%) top / 100% 1.7cqh no-repeat,
+    radial-gradient(ellipse at 29% 0%, #9ddfff, transparent 60%), linear-gradient(#537bcb, #234396 56%, #091f59);
+  box-shadow: 0 -.5cqh #faffff;
+}
+.r-garage::after {
+  pointer-events: none;
+  background: repeating-conic-gradient(at 50% -24cqh, #cbf6ff29 0 .45deg, transparent .45deg 18deg),
+    repeating-linear-gradient(#cbf6ff29 0 .3cqh, transparent .3cqh 9cqh);
+  top: calc(var(--horizon) + 1.7cqh);
+  mask-image: linear-gradient(black, transparent 78%);
+}
+.r-stage { grid-area: stage; position: relative; display: grid; place-items: center; }
+.r-stage canvas, .r-stage > img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.r-stage > img { object-fit: contain; width: 74%; height: 80%; bottom: 14%; filter: drop-shadow(0 1.8cqh 1cqh #122b70a6); }
+.r-stage:has(canvas) > img { visibility: hidden; }
+.r-stage:not(:has(canvas))::before {
+  content: '';
+  position: absolute;
+  width: min(95%, 73cqh);
+  height: 27%;
+  bottom: 5%;
+  background: radial-gradient(#285293, #d2ebff 57%, #78ddff 68%, white 69%);
+  border: var(--rim) solid white;
+  border-radius: 50%;
+  box-shadow: 0 1cqh #1478fb, 0 1.6cqh #30edff, 0 2.5cqh #112d74;
 }
 .rally h3, .r-prompt {
   position: relative;
   margin: 0;
   font-weight: 400;
-  font-size: min(9cqw, 10cqh);
+  font-size: min(3.1cqw, 5.1cqh);
   color: #fff;
   text-align: center;
-  -webkit-text-stroke: .13em var(--ink);
+  -webkit-text-stroke: .15em #122f71;
   paint-order: stroke fill;
-  filter: drop-shadow(0 .07em var(--ink));
+  filter: drop-shadow(0 .08em #122f71);
 }
-.r-cars, .r-tracks, .r-options {
+.r-picker, .r-courses {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.8cqh;
+  min-height: 0;
+}
+.r-picker { grid-area: picker; justify-self: center; width: min(100%, 62cqh); }
+.r-courses { grid-area: courses; }
+.r-garage h3 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4em;
+  transform: skew(-7deg);
+}
+.r-garage h3::before, .r-garage h3::after {
+  content: '';
+  width: 1.5em;
+  height: .6em;
+  background: repeating-conic-gradient(white 0 25%, #103578 25% 50%) 0 0 / .6em .6em;
+}
+.r-courses h3 { font-size: min(2.6cqw, 4.2cqh); }
+.r-cars, .r-tracks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space);
+}
+.r-cars button, .r-tracks button {
+  position: relative;
+  border: var(--rim) solid white;
+  border-radius: min(2cqw, 2.8cqh);
+  background: linear-gradient(165deg, white 24%, #bcdeff);
+  box-shadow: 0 .55cqh #779fdc, 0 1cqh 1cqh #071e617a;
+}
+.r-cars button[aria-disabled=true] {
+  background: linear-gradient(160deg, #324f8d, #152e6c);
+  border-color: #9fd6ff;
+  box-shadow: 0 .55cqh #132661, inset 0 0 1.5cqh #071e61a3;
+}
+.r-cars button > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 .5cqh .26cqh #11204b6b);
+}
+.r-cars button[aria-disabled=true] > img { height: 83%; opacity: .91; }
+.r-cars span:not(:empty) {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: min(1.5cqw, 3cqh);
+  gap: .2em;
+  background: #10265a;
+  color: white;
+  border-radius: 99px;
+  font-size: clamp(12px, min(1.65cqw, 2.8cqh), 26px);
+  padding: .1em .35em;
 }
-.r-cars { width: 100%; gap: 1.3cqw; }
-.r-cars button {
-  position: relative;
-  background: none;
-  box-shadow: none;
-  width: min(9.5cqw, 35cqh);
-  isolation: isolate;
+.r-cars span svg { width: .75em; }
+.r-cars span img { width: 1em; }
+.r-tracks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.r-tracks button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  font-size: min(1.9cqw, 3.2cqh);
+  background: white;
 }
-.r-cars button::before {
-  content: '';
-  position: absolute;
-  inset: 73% -4% -5%;
-  border: max(3px, .6cqh) solid #f2f8ffb0;
-  background: #aec8ec;
-  border-radius: 50%;
-  box-shadow: 0 .8cqh #43557a, 0 1.4cqh 1cqh #13264f7a;
-  z-index: -1;
-}
-.r-cars button[aria-pressed=true]::before {
-  background: #ffdb2c;
-  border-color: white;
-  box-shadow: 0 .8cqh #ed9822, 0 0 3cqh #ffec55;
-}
-.r-cars img {
-  display: block;
+.r-tracks img {
   width: 100%;
-  aspect-ratio: 590 / 416;
-  filter: drop-shadow(0 .9cqh .4cqh #0b193a7a);
+  height: 100%;
+  object-fit: cover;
+  border-radius: min(1.6cqw, 2.2cqh);
 }
-.r-cars button[aria-pressed=true] img { transform: translateY(-1.6cqh) scale(1.05); }
-.r-cars button[aria-pressed=true]::after, .r-tracks button[aria-pressed=true]::after {
+.r-tracks span { margin: .23em 0 .14em; }
+.r-garage button[aria-pressed=true] {
+  border-color: #fff;
+  background: linear-gradient(#fff895, #ffcb25);
+  box-shadow: 0 0 0 .45cqh #ffd700, 0 .85cqh #f69217, 0 0 2cqh #ffea56;
+}
+.r-garage button[aria-pressed=true]::after {
   position: absolute;
   content: '✓';
   display: grid;
   place-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  font: 900 clamp(15px, min(2.25cqw, 3cqh), 24px)/1 system-ui;
+  width: 1.52em;
+  height: 1.52em;
+  font: 900 clamp(12px, min(1.75cqw, 2.75cqh), 28px)/1 system-ui;
   border-radius: 50%;
-  background: #0bb474;
+  background: #00ae66;
   color: white;
-  border: 3px solid white;
+  border: var(--rim) solid white;
   box-shadow: 0 3px #14615fa8;
-  right: 0;
-  bottom: 0;
-}
-.r-tracks { gap: min(1.3cqw, 2cqh); }
-.r-tracks button {
-  position: relative;
-  width: min(15cqw, 32cqh);
-  border-radius: min(3.4cqw, 3cqh);
-  font-size: min(1.95cqw, 3.2cqh);
-  padding: 4px 4px .24em;
-}
-.r-tracks button[aria-pressed=true] { background: #ffe054; box-shadow: 0 5px #e1981a, 0 8px 10px #152d5760; }
-.r-tracks button[aria-pressed=true]::after { top: -8px; right: -6px; font-size: .74em; }
-.r-tracks img {
-  display: block;
-  width: 100%;
-  height: 9cqh;
-  object-fit: cover;
-  border-radius: min(2.7cqw, 2.5cqh);
-  margin-bottom: .28em;
+  right: -.6em;
+  top: -.6em;
 }
 .r-modes {
-  display: flex;
-  justify-content: center;
-  gap: min(2cqw, 4cqh);
+  grid-area: modes;
+  display: grid;
+  grid-template-columns: 29% 37% 29%;
+  align-items: center;
+  justify-content: space-between;
 }
-.r-modes button {
+.r-modes button, .r-options {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: .42em;
-  font-size: min(4.6cqw, 5cqh);
-  padding: 0 1em;
-  height: 10.4cqh;
-  margin-bottom: 1cqh;
+  gap: .32em;
 }
-.r-modes img { width: 1.4em; height: 1.4em; object-fit: contain; }
+.r-modes button {
+  height: 100%;
+  font-size: min(3.9cqw, 6.5cqh);
+  border-radius: .54em;
+}
+.r-modes .r-start { grid-area: 1 / 2; }
+.r-modes img { width: 1.2em; height: 1.2em; object-fit: contain; }
 .r-modes button[data-cup] {
-  color: #fff;
-  background: linear-gradient(#39bcff, #0272db);
-  box-shadow: 0 5px #035aa6;
-  border: 3px solid white;
-  font-size: min(4cqw, 3.7cqh);
-  line-height: 1;
+  height: 85%;
+  color: white;
+  background: linear-gradient(#25bfff, #0462de);
+  box-shadow: 0 5px #093a9a;
+  border: var(--rim) solid white;
+  font-size: min(2.1cqw, 3.3cqh);
+  border-radius: .85em;
 }
 .r-modes button[data-cup=moon] { background: linear-gradient(#a679ff, #6631c7); box-shadow: 0 5px #432483; }
-.r-modes small { display: block; font-size: .68em; margin-top: .18em; }
+.r-modes small { display: block; font-size: max(10px, .68em); margin-top: .15em; }
 .r-modes span { text-shadow: 0 2px #19315d87; }
-.r-modes [data-cup] img { width: 1.8em; height: 1.8em; }
+.r-modes [data-cup] img { width: 1.7em; height: 1.7em; }
 .r-leg {
   position: absolute;
   top: 100%;
@@ -176,20 +268,6 @@
 .r-result-score small img { width: 2em; height: 1.4em; object-fit: contain; }
 
 
-.r-cars button[aria-disabled=true] img { opacity: .78; }
-.r-cars span:not(:empty) {
-  position: absolute;
-  left: 50%;
-  bottom: -8%;
-  translate: -50%;
-  background: #17345e;
-  color: white;
-  border: 2px solid white;
-  border-radius: 99px;
-  font: 400 clamp(12px, min(1.6cqw, 3cqh), 26px)/1.1 var(--display);
-  white-space: nowrap;
-  padding: .22em .36em;
-}
 .r-effect:not(:empty) {
   position: absolute;
   pointer-events: none;
@@ -227,7 +305,14 @@
 }
 .r-score { min-width: 3.5em; gap: .1em; }
 .r-score img { width: 1.45em; }
-.r-place { min-width: 2.55em; }
+.r-score, .r-place {
+  color: white;
+  background: linear-gradient(#194f9b, #0b2763);
+  border: clamp(2px, .5cqh, 4px) solid white;
+  text-shadow: 0 .08em #06194e;
+  transform: skew(-5deg);
+}
+.r-place { min-width: 2.55em; color: #ffdf42; }
 .r-progress {
   position: relative;
   width: min(38%, 550px);
@@ -321,21 +406,6 @@ body:has(.rally) .sticker-unlock-emoji { font-size: 2rem; }
 body:has(.rally) .sticker-unlock-title { display: none; }
 body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
 
-@container (aspect-ratio < 1.26) {
-  .r-garage {
-    grid-template-rows: 10% 46% 29% 15%;
-    background-size: auto 39%, 100% 100%;
-  }
-  .r-garage h3 { font-size: min(10cqw, 8cqh); }
-  .r-cars, .r-tracks { display: grid; grid-template-columns: repeat(3, auto); gap: 1.6cqh 3cqw; }
-  .r-tracks { gap: 1.5cqh 2.5cqw; }
-  .r-cars button { width: min(28cqw, 17cqh); }
-  .r-cars button[aria-pressed=true] img { transform: translateY(-1cqh) scale(1.05); }
-  .r-cars button[aria-pressed=true]::after { right: 0; bottom: -8%; }
-  .r-modes button { height: 10cqh; }
-  .r-tracks button { width: 29cqw; font-size: min(4cqw, 3cqh); }
-  .r-tracks img { height: min(17cqw, 6cqh); }
-}
 @container (aspect-ratio < 1) {
   .r-hud { top: 12px; }
   .r-hud > :not(.r-progress, .r-leg) { height: min(14cqw, 7cqh); min-height: 44px; }
@@ -343,13 +413,6 @@ body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
 }
 @container (height < 435px) {
   .r-effect:not(:empty) { top: 25%; }
-}
-@container (height < 435px) and (aspect-ratio >= 1.26) {
-  .r-garage { grid-template-rows: 19% 35% 24% 22%; }
-  .r-tracks button { font-size: max(10px, min(1.99cqw, 4.4cqh)); }
-  .r-tracks img { height: 8cqh; }
-  .r-modes button { font-size: 18px; margin-bottom: 3cqh; }
-  .r-modes button[data-cup] { font-size: 16px; }
 }
 @container (height < 435px) {
   .r-result { grid-template-columns: auto auto; align-items: center; }
@@ -359,20 +422,105 @@ body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
   .r-result > img { width: 48px; }
 }
 
-@container (width < 720px) {
-  .r-modes { width: 96%; }
-  .r-modes button { flex: 1; padding: 0; gap: .12em; }
-  .r-cars span:not(:empty) { font-size: 11px; padding: 2px; }
-  .r-cars button[aria-pressed=true]::after { font-size: 12px; }
+@container (aspect-ratio < 1.12) {
+  .r-garage {
+    --horizon: 33%;
+    --space: 2.3cqw;
+    grid-template: "stage stage" minmax(0, 1fr) "picker courses" 47% "modes modes" max(50px, 11%) / 54% 43%;
+    background-size: auto var(--horizon);
+  }
+  .r-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .r-tracks button { font-size: min(3.25cqw, 2.4cqh); }
+  .r-garage h3 { font-size: min(5cqw, 4cqh); }
+  .r-garage h3::before, .r-garage h3::after { display: none; }
+  .r-modes button[data-cup] { font-size: min(3.8cqw, 3.1cqh); }
+  .r-modes button { font-size: min(6.6cqw, 5.7cqh); gap: .1em; }
+  .r-cars span:not(:empty) { font-size: min(3.8cqw, 2.3cqh); }
+  .r-cars button, .r-tracks button { border-radius: 3cqw; }
 }
-@container (width < 510px) {
-  .r-modes [data-cup] img { width: 1.25em; height: 1.25em; }
-  .r-modes small { font-size: max(.68em, 11px); }
-  .r-modes button[data-cup] { font-size: min(4cqw, 18px); border-width: 2px; }
-  .r-cars span:not(:empty) { font-size: 10px; }
+@container (aspect-ratio < .67) {
+  .r-garage { grid-template-columns: 59% 38%; }
+  .r-cars button > img { width: 108%; left: -4%; }
+  .r-tracks button { font-size: max(12px, min(3.6cqw, 2.4cqh)); }
+  .r-tracks span { width: min-content; justify-self: center; }
+  .r-cars span:not(:empty) { bottom: 5%; }
+  .r-modes button[data-cup] { font-size: 3.5cqw; }
 }
-@container (height < 435px) and (aspect-ratio < 1.26) {
-  .r-cars { gap: 1cqh 9cqw; }
-  .r-tracks { gap: 2cqh 2cqw; }
-  .r-tracks button { font-size: 12px; }
+@container (height < 460px) {
+  .r-garage { --space: 2.4cqh; row-gap: 2.8cqh; }
+  .r-garage h3 { display: none; }
+  .r-picker, .r-courses { grid-template-rows: 100%; }
+  .r-picker { width: min(100%, 69cqh); }
+  .r-modes button[data-cup], .r-tracks button { font-size: max(10px, min(2cqw, 4cqh)); }
+  .r-modes button { gap: .1em; }
+  .r-modes [data-cup] img { width: 1.3em; }
+  .r-garage button[aria-pressed=true]::after { font-size: 10px; }
 }
+
+/* Keep the click target in one place. Only the icon and the words change. */
+.rally:has(.r-action:not([hidden])) :is(.r-turn, .r-effect, .r-leg) { visibility: hidden; }
+.r-action {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 68%, transparent 28%, #0c22577d);
+}
+.r-action .r-do {
+  position: absolute;
+  top: 36%;
+  translate: 0 -50%;
+  width: min(76cqw, max(220px, 50cqh), 400px);
+  height: clamp(78px, 19cqh, 144px);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  border: clamp(4px, .8cqh, 7px) solid white;
+  border-radius: 100px;
+  padding: .14em;
+  font-size: clamp(32px, min(11cqw, 9.2cqh), 74px);
+  text-shadow: 0 .045em #fff8ae;
+  color: #112e71;
+  box-shadow: inset 0 .08em #fffcbc, 0 .12em #ee9014, 0 .2em #172e73, 0 .3em .48em #07134070;
+}
+.r-do::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: inherit;
+  border: 5px solid white;
+}
+.r-sign {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  aspect-ratio: 1;
+  background: linear-gradient(#4dddff, #1775ee);
+  border-radius: 50%;
+  box-shadow: inset 0 -.08em #1154cb;
+  color: white;
+}
+.r-sign svg { width: 74%; }
+.r-call { flex: 1; padding-right: .25em; }
+[data-action=right] .r-sign svg { transform: scaleX(-1); }
+[data-action=jump] .r-sign svg { transform: rotate(90deg); }
+[data-action=magnet] .r-call { font-size: .8em; }
+:is([data-action=turbo], [data-action=magnet]) .r-sign svg:first-child,
+.r-action:not([data-action=magnet]) .r-magnet,
+.r-action:not([data-action=turbo]) .r-bolt { display: none; }
+.rally .r-hand {
+  pointer-events: auto;
+  position: absolute;
+  width: 23%;
+  top: 63%;
+  right: -3%;
+  transform: rotate(-22deg);
+  filter: drop-shadow(0 .07em .06em #18214066);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .r-hand { animation: race-point 1.2s ease-in-out infinite; }
+  .r-do::before { animation: race-ring 1.2s ease-out infinite; }
+}
+@keyframes race-point { 50% { translate: 8% 15%; } }
+@keyframes race-ring { from { scale: .99; } to { scale: 1.23; opacity: 0; } }

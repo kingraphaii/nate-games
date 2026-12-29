@@ -1,0 +1,205 @@
+.picnic {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  container-type: size;
+  background: #90dffe url(../assets/picnic/valley.webp) center / 100% 100% no-repeat;
+  overflow: clip;
+  font: 400 24px/1 var(--display);
+  color: #193768;
+  touch-action: none;
+}
+.picnic :is(svg, img, canvas) { pointer-events: none; }
+.picnic button { font: inherit; border: none; padding: 0; cursor: pointer; }
+.picnic-meter {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: .15em;
+  background: linear-gradient(#fffbea, #ffe390);
+  border: .08em solid white;
+  border-radius: 2em;
+  box-shadow: 0 .1em #e99432, 0 .22em .23em #1b365a48;
+  padding: .12em 1.12em .12em .14em;
+  font-size: clamp(26px, min(10cqw, 7.6cqh), 74px);
+  pointer-events: none;
+  z-index: 2;
+}
+.picnic-meter span {
+  width: 1em;
+  height: 1em;
+  background: #efbe62;
+  box-shadow: inset 0 .07em .07em #9b58257a, 0 .04em #fff9ef;
+  border-radius: 50%;
+}
+.picnic-meter span svg { width: 100%; opacity: .24; filter: brightness(.45) sepia(1); }
+.picnic-meter .full { background: white; }
+.picnic-meter .full svg {
+  opacity: 1;
+  filter: drop-shadow(0 .05em .025em #843d2370);
+  animation: picnic-pop .4s ease-out;
+}
+.picnic-meter > svg {
+  position: absolute;
+  width: 1.65em;
+  right: -.42em;
+  rotate: 12deg;
+  filter: drop-shadow(0 .06em .04em #95512389);
+}
+.picnic-dino {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  translate: -50%;
+  width: min(53cqw, 41cqh);
+  aspect-ratio: 1.1;
+  pointer-events: none;
+}
+.picnic-dino::before {
+  content: '';
+  position: absolute;
+  inset: 85% 5% -2%;
+  background: radial-gradient(ellipse closest-side, #263913b3, #34450760 62%, transparent);
+}
+.picnic-dino :is(canvas, img) { position: absolute; width: 100%; height: 100%; }
+.picnic-dino:has(canvas) img { display: none; }
+.picnic .picnic-fruit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: transparent;
+  width: clamp(54px, min(21cqw, 15cqh), 144px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  will-change: transform;
+}
+.picnic-fruit svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 5px 5px #15366566);
+  transition: scale .16s ease;
+}
+.picnic-fruit::before, .picnic-fruit::after {
+  content: '';
+  position: absolute;
+  width: 16%;
+  height: 19%;
+  left: 6%;
+  top: 3%;
+  background: #fffeab;
+  clip-path: polygon(50% 0, 64% 35%, 100% 50%, 64% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+  animation: picnic-glint 1.1s infinite alternate;
+}
+.picnic-fruit::after { left: 85%; top: 74%; animation-delay: -.9s; }
+.picnic-fruit:is(:hover, :focus-visible) svg { scale: 1.18; }
+
+.picnic-hatch {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  background: radial-gradient(circle, #ffffccda, #fff19470 31%, #24588155 70%);
+}
+.picnic-hatch::before {
+  content: '';
+  position: absolute;
+  width: 150cqmax;
+  height: 150cqmax;
+  background: repeating-conic-gradient(#fff9ce73 0 9deg, transparent 9deg 20deg);
+  mask-image: radial-gradient(closest-side, black 10%, transparent 65%);
+  animation: picnic-rays 36s linear infinite;
+  pointer-events: none;
+}
+.picnic:not([data-phase=play]) .picnic-meter,
+.picnic[data-phase=crack] .picnic-dino { visibility: hidden; }
+.picnic-shell {
+  position: absolute;
+  width: min(57cqw, 52cqh);
+  aspect-ratio: 1;
+  animation: picnic-wiggle .17s ease-in-out infinite alternate;
+  filter: drop-shadow(0 10px 8px #82441b60);
+}
+.picnic-shell svg { position: absolute; width: 100%; }
+.picnic-shell svg:first-child { clip-path: polygon(0 0,100% 0,100% 57%,78% 49%,64% 61%,47% 46%,30% 56%,0 43%); }
+.picnic-shell svg:last-child { clip-path: polygon(0 100%,100% 100%,100% 56%,78% 48%,64% 60%,47% 45%,30% 55%,0 42%); }
+.picnic[data-phase=crack] .picnic-shell svg:first-child { animation: picnic-crack .42s .39s ease-out forwards; }
+.picnic[data-phase=friend] .picnic-shell { animation: none; }
+.picnic[data-phase=friend] .picnic-shell svg:first-child { animation: picnic-open .62s ease-out forwards; }
+.picnic[data-phase=friend] .picnic-shell svg:last-child { animation: picnic-drop .57s ease-in forwards; }
+.picnic[data-phase=friend] .picnic-dino {
+  z-index: 1;
+  left: 50% !important;
+  bottom: 23%;
+  width: min(78cqw, 61cqh);
+  animation: picnic-pop .57s ease-out;
+}
+.picnic-hatch h3 {
+  position: absolute;
+  top: 5%;
+  margin: 0;
+  font: 400 min(9cqw, 10cqh)/1.2 var(--display);
+  color: white;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .15em #143e74;
+  filter: drop-shadow(0 .075em #143e74);
+}
+.picnic .picnic-again {
+  position: absolute;
+  bottom: 6%;
+  font-size: clamp(19px, min(8cqw, 6cqh), 55px);
+  padding: .39em 1.13em;
+  color: #16386c;
+  background: linear-gradient(#fff99b, #ffcb22);
+  border: .1em solid white;
+  border-radius: 99px;
+  min-height: 44px;
+  box-shadow: 0 .14em #f1941b, 0 .3em .4em #0f305e6b;
+  --primary: #02b67c;
+}
+.picnic-again:hover { scale: 1.06; }
+@keyframes picnic-pop { from { scale: .3; } 65% { scale: 1.13; } }
+@keyframes picnic-glint { from { scale: .4; opacity: .6; } to { scale: 1.1; } }
+@keyframes picnic-wiggle { from { rotate: -5deg; } to { rotate: 5deg; } }
+@keyframes picnic-crack { to { translate: 0 -6%; rotate: -8deg; } }
+@keyframes picnic-open { to { translate: -69% -99%; rotate: -60deg; opacity: 0; } }
+@keyframes picnic-drop { to { translate: 46% 85%; rotate: 42deg; opacity: 0; } }
+@keyframes picnic-rays { to { rotate: 360deg; } }
+@container (aspect-ratio < 1) {
+  .picnic[data-phase=friend] .picnic-dino { bottom: 50%; translate: -50% 50%; }
+  .picnic-hatch h3 { top: 15%; }
+  .picnic .picnic-again { bottom: 13%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picnic-hatch::before, .picnic-shell, .picnic-fruit::before, .picnic-fruit::after { animation: none; }
+}
+/* Keep both rewards visible when the sticker and the new friend arrive together. */
+body:has(.picnic) .sticker-unlock {
+  align-items: flex-start;
+  justify-content: flex-end;
+  background: transparent;
+  padding: 8px;
+}
+body:has(.picnic) .sticker-unlock-card { flex-direction: row; padding: 8px; border-radius: 22px; }
+body:has(.picnic) .sticker-unlock-title { display: none; }
+body:has(.picnic) .sticker-unlock-emoji { font-size: 2rem; }
+body:has(.picnic) .sticker-unlock-name { font-size: 1rem; }
+/* Narrow screens show both trees at the sides of the clearing. */
+@container (aspect-ratio < 1.14) {
+  .picnic::before, .picnic::after {
+    content: '';
+    position: absolute;
+    inset: 0 48% 0 0;
+    background: url(../assets/picnic/valley.webp) left 8% top / min(145cqh, 260cqw) 100% no-repeat;
+    mask-image: linear-gradient(to right, black 82%, transparent);
+    z-index: -1;
+  }
+  .picnic::after {
+    inset: 0 0 0 48%;
+    background-position: right 8% top;
+    mask-image: linear-gradient(to left, black 82%, transparent);
+  }
+}

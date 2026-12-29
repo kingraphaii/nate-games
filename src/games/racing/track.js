@@ -42,10 +42,11 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
     pictures[name] = img;
   }
 
-  let width, height, horizon, depth, road, bend, carWidth;
+  let width, height, horizon, depth, road, bend = 0, carWidth;
   let field, asphalt;
   const targets = [];
-  let scene, disposed = false;
+  let scene, currentRace, disposed = false;
+  let lastDraw = 0, slowFrames = 0;
 
   function useCanvas() {
     scene?.dispose();
@@ -56,9 +57,16 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
   if (!calm && window.WebGL2RenderingContext) {
     import('./scene.js').then(({ createScene }) => {
       if (disposed) return;
-      scene = createScene(canvas, [color, ...others], useCanvas);
+      scene = createScene(canvas, course, [color, ...others], () => {
+        useCanvas();
+        // An action or pause can leave the animation loop stopped.
+        if (currentRace) draw(currentRace);
+      });
       scene?.resize(width, height);
-    }).catch(useCanvas);
+    }).catch(error => {
+      console.warn('Star Racers could not start 3D.', error);
+      useCanvas();
+    });
   }
 
   function resize() {
@@ -347,15 +355,31 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
       ctx.lineTo(w * .105, -w * .09);
       ctx.fill();
     }
-    if (scene) scene.car(name, x, y - rise, w, z, tilt, lift);
-    else sprite(name, 0, 0, w);
+    sprite(name, 0, 0, w);
     ctx.restore();
   }
 
   function draw(race) {
     if (!width || !height) return;
     const d = race.distance;
-    scene?.begin(d);
+    currentRace = race;
+    if (scene) {
+      // Keep input responsive if the device cannot sustain even eight frames
+      // per second. A single slow frame after a pause does not change modes.
+      const now = performance.now();
+      slowFrames = lastDraw && now - lastDraw > 125 ? slowFrames + 1 : 0;
+      lastDraw = now;
+      if (slowFrames >= 10) useCanvas();
+    }
+    if (scene) {
+      try {
+        scene.draw(race);
+        return;
+      } catch (error) {
+        console.warn('Star Racers switched to canvas.', error);
+        useCanvas();
+      }
+    }
     bend = Math.sin(course.turn * d + .45) * road * (calm ? .065 : .245);
     const sky = pictures[course.id];
     const skyWidth = Math.max(width * 1.06, horizon * 3.6);
@@ -406,18 +430,17 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
       const size = Math.min(carWidth, road * .155) * s;
       targets.push({ x, y: y - size * .66, radius: Math.max(24, size * .6), lane: star.lane });
       shadow(x, y, size * .7);
-      if (scene) scene.star(x, y - size * .66, size, z);
-      else sprite('star', x, y - size * .16, size);
+      sprite('star', x, y - size * .16, size);
     }
     car(color, race.lane, 0, calm ? 0 : (race.target - race.lane) * .09, race.boost > 0,
       calm ? 0 : race.jump, race.turbo > 0);
     if (race.reaction) {
       drawReaction(ctx, race.reaction, xAt(1, race.reaction.lane), ground(1), carWidth, calm);
     }
-    scene?.render();
   }
 
   function laneAt(x, y) {
+    if (scene) return scene.laneAt(x, y);
     // A floating star can sit above the lane the pointer would otherwise hit.
     for (let i = targets.length - 1; i >= 0; i--) {
       const target = targets[i];

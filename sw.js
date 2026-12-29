@@ -12,7 +12,7 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v11';
+const CACHE = 'little-games-v12';
 
 const ASSETS = [
   './',
@@ -20,6 +20,7 @@ const ASSETS = [
   'manifest.webmanifest',
   'css/style.css',
   'css/racing.css',
+  'css/picnic.css',
   'assets/icon-192.png',
   'assets/icon-512.png',
   'assets/maskable-512.png',
@@ -45,6 +46,11 @@ const ASSETS = [
   'assets/games/trace.webp',
   'assets/games/memory.webp',
   'assets/games/racing.webp',
+  'assets/games/picnic.webp',
+  'assets/picnic/valley.webp',
+  'assets/picnic/0.webp',
+  'assets/picnic/1.webp',
+  'assets/picnic/2.webp',
   // Cars, scenery and rewards
   'assets/racing/shark-front.webp',
   'assets/racing/shark.webp',
@@ -110,6 +116,11 @@ const ASSETS = [
   'src/games/racing/cups.js',
   'src/games/racing/models.js',
   'src/games/racing/scene.js',
+  'src/games/racing/objects.js',
+  'src/games/racing/road.js',
+  'src/games/racing/scenery.js',
+  'src/games/racing/showroom.js',
+  'src/games/racing/sky.js',
   'src/games/racing/toys.js',
   'src/games/racing/game.js',
   'src/games/racing/race.js',
@@ -124,6 +135,8 @@ const ASSETS = [
   'src/games/music/game.js',
   'src/games/numbers/game.js',
   'src/games/peekaboo/game.js',
+  'src/games/picnic/game.js',
+  'src/games/picnic/dinos.js',
   'src/games/stickers/game.js',
   'src/games/trace/game.js',
 ];
