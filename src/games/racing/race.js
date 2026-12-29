@@ -3,8 +3,14 @@ const SPACING = 26;
 export const STAR_COUNT = 12;
 export const FINISH = SPACING * (STAR_COUNT + 1);
 export const BOOST = 1.3;
+const AIR_TIME = 1.2;
+export const UNLOCK_AT = [1, 3, 6];
 
-export function createRace(shuffle) {
+export function unlockedCount(finishes) {
+  return 3 + UNLOCK_AT.filter(n => finishes >= n).length;
+}
+
+export function createRace(shuffle, features = []) {
   // Start straight ahead. Each group visits all lanes, so every lane gets a turn.
   const lanes = [0, ...shuffle([-1, 1])];
   while (lanes.length < STAR_COUNT) {
@@ -14,6 +20,8 @@ export function createRace(shuffle) {
   }
   return {
     distance: 0, lane: 0, target: 0, boost: 0, score: 0,
+    features: [...features].sort((a, b) => a.distance - b.distance),
+    event: null, jump: 0, airTime: 0, magnet: 0, turbo: 0,
     stars: lanes.map((lane, i) => ({ lane, distance: (i + 1) * SPACING })),
     rivals: [
       { lane: -1, distance: 7, speed: 11.55 },
@@ -30,12 +38,41 @@ export function steer(race, lane) {
   race.target = Math.max(-1, Math.min(1, Math.round(lane)));
 }
 
+function updateFeatures(race, dt) {
+  race.magnet = Math.max(0, race.magnet - dt);
+  race.turbo = Math.max(0, race.turbo - dt);
+  race.airTime = Math.max(0, race.airTime - dt);
+  const t = race.airTime / AIR_TIME;
+  race.jump = 4 * t * (1 - t);
+
+  const next = race.features[0];
+  if (!next) return;
+  const gap = next.distance - race.distance;
+  if (next.type === 'jump') {
+    if (gap > 3) return;
+    race.airTime = AIR_TIME;
+  } else {
+    if (gap < -3) {
+      race.features.shift();
+      return;
+    }
+    if (gap > 4 || Math.abs(next.lane - race.lane) > .65) return;
+    if (next.type === 'magnet') race.magnet = 3.5;
+    if (next.type === 'turbo') race.turbo = 2;
+  }
+  race.event = next.type;
+  race.features.shift();
+}
+
 /** Advance the simulation. Return true once for each star the child collects. */
 export function advance(race, dt) {
+  race.event = null;
   if (race.distance >= FINISH) return false;
-  race.distance = Math.min(FINISH, race.distance + dt * 11 + Math.min(dt, race.boost) * 6);
+  const travel = dt * 11 + Math.min(dt, race.boost) * 6 + Math.min(dt, race.turbo) * 4;
+  race.distance = Math.min(FINISH, race.distance + travel);
   race.boost = Math.max(0, race.boost - dt);
   race.lane += (race.target - race.lane) * (1 - Math.exp(-10 * dt));
+  updateFeatures(race, dt);
 
   // Leave space for the player to overtake. The rivals never block a lane.
   for (const car of race.rivals) {
@@ -53,7 +90,7 @@ export function advance(race, dt) {
   if (!star) return false;
   const gap = star.distance - race.distance;
   // The front of the car reaches a star before the rear bumper. Allow late taps.
-  if (gap <= 4 && gap >= -2 && Math.abs(star.lane - race.lane) < .55) {
+  if (gap <= 4 && gap >= -2 && (race.magnet > 0 || Math.abs(star.lane - race.lane) < .55)) {
     race.stars.shift();
     race.score++;
     race.boost = BOOST;

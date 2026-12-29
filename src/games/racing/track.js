@@ -1,10 +1,24 @@
 import { FINISH } from './race.js';
 
-export const CARS = ['red', 'blue', 'gold'];
+export const CARS = ['red', 'blue', 'gold', 'dino', 'buggy', 'rocket'];
+
+// Keep ramps and power-ups between the rows of stars.
+const jump = distance => ({ type: 'jump', distance });
+const magnet = (distance, lane) => ({ type: 'magnet', distance, lane });
+const turbo = (distance, lane) => ({ type: 'turbo', distance, lane });
 export const TRACKS = [
-  { id: 'hills', title: 'Sunny Hills', turn: .038, tree: 'apple', prop: 'flowers', ground: '#85ca2c', shade: '#62bd37' },
-  { id: 'bay', title: 'Sunset Bay', turn: -.03, tree: 'palm', prop: 'parasol', ground: '#ffdc8e', shade: '#ffb95a' },
-  { id: 'snow', title: 'Snowy Pines', turn: .052, tree: 'pine', prop: 'snowman', ground: '#e0f6ff', shade: '#a0d4ff' },
+  { id: 'hills', title: 'Sunny Hills', turn: .038, tree: 'apple', prop: 'flowers', ground: '#85ca2c', shade: '#62bd37',
+    features: [jump(39), magnet(91, 0), jump(169), turbo(221, 1), jump(273)] },
+  { id: 'bay', title: 'Sunset Bay', turn: -.03, tree: 'palm', prop: 'parasol', ground: '#ffdc8e', shade: '#ffb95a',
+    features: [turbo(39, 0), jump(91), magnet(143, -1), jump(195), turbo(273, 1)] },
+  { id: 'snow', title: 'Snowy Pines', turn: .052, tree: 'pine', prop: 'snowman', ground: '#e0f6ff', shade: '#a0d4ff',
+    features: [jump(65), jump(117), magnet(169, 0), turbo(221, -1), jump(273)] },
+  { id: 'jungle', title: 'Dino Jungle', turn: -.058, tree: 'palm', prop: 'flowers', ground: '#80cd0f', shade: '#02ad62',
+    features: [jump(39), turbo(91, 1), jump(143), jump(195), magnet(247, 0), jump(299)] },
+  { id: 'candy', title: 'Candy Valley', turn: .044, tree: 'sweet', prop: 'flowers', ground: '#fb80b9', shade: '#e568bc',
+    features: [magnet(39, 0), jump(91), turbo(143, -1), magnet(195, 1), jump(247), turbo(299, 0)] },
+  { id: 'space', title: 'Moon Run', turn: -.036, tree: 'crystal', prop: 'crater', ground: '#b384f5', shade: '#5d4bac',
+    features: [turbo(39, 0), jump(65), magnet(117, 1), jump(169), turbo(221, 0), jump(247), jump(299)] },
 ];
 
 export const art = name => `assets/racing/${name}.webp`;
@@ -13,8 +27,9 @@ export const art = name => `assets/racing/${name}.webp`;
 export function makeTrack(canvas, course, color, calm, leftButton) {
   const ctx = canvas.getContext('2d');
   const pictures = {};
-  const others = CARS.filter(car => car !== color);
-  for (const name of [...CARS, course.id, course.prop, course.tree, 'star', 'flag']) {
+  const others = CARS.filter(car => car !== color).slice(0, 2);
+  for (const name of new Set([color, ...others, course.id, course.prop, course.tree, 'star', 'flag'])) {
+    if (name === 'sweet' || name === 'crystal' || name === 'crater') continue;
     const img = new Image();
     img.src = art(name);
     pictures[name] = img;
@@ -114,6 +129,52 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
   }
 
   function sprite(name, x, y, w) {
+    if (name === 'crater') {
+      ctx.fillStyle = '#d5abff';
+      ctx.beginPath();
+      ctx.ellipse(x, y, w * .5, w * .18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8351c3';
+      ctx.beginPath();
+      ctx.ellipse(x, y, w * .42, w * .13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (name === 'sweet' || name === 'crystal') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(w / 100, w / 100);
+      if (name === 'sweet') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(-4, -68, 8, 68);
+        ctx.beginPath();
+        ctx.arc(0, -71, 32, 0, 2 * Math.PI);
+        ctx.fillStyle = '#f1338a';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'white';
+        ctx.beginPath();
+        for (let i = 0; i < 80; i++) {
+          ctx.lineTo(.36 * i * Math.cos(i / 5), -71 + .36 * i * Math.sin(i / 5));
+        }
+        ctx.stroke();
+      } else {
+        for (const angle of [-.58, .58, 0]) {
+          ctx.save();
+          ctx.rotate(angle);
+          if (angle) ctx.scale(.62, .62);
+          ctx.fillStyle = '#43cafa';
+          ctx.fill(new Path2D('M-12 0 L-24 -73 L0 -105 L22 -73 L14 0 Z'));
+          ctx.fillStyle = '#baffff';
+          ctx.fill(new Path2D('M-24 -73 L0 -105 L-5 -65 L-12 0 Z'));
+          ctx.fillStyle = '#3773e9';
+          ctx.fill(new Path2D('M22 -73 L14 0 L4 0 L8 -65 Z'));
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      return;
+    }
     const img = pictures[name];
     if (!img.naturalWidth) return;
     const h = w * img.naturalHeight / img.naturalWidth;
@@ -163,16 +224,94 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
     }
   }
 
-  function car(name, lane, z, tilt, boost) {
+  function ramp(z) {
+    const near = scale(z - 6);
+    const far = scale(z);
+    const y = ground(far) - road * far * .045;
+    const base = ground(near);
+    ctx.fillStyle = '#1173cc';
+    ctx.beginPath();
+    ctx.moveTo(xAt(near, -1.43), base);
+    ctx.lineTo(xAt(far, -1.43), y);
+    ctx.lineTo(xAt(far, 1.43), y);
+    ctx.lineTo(xAt(near, 1.43), base);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#69fbff';
+    ctx.lineWidth = road * far * .013;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffe338';
+    ctx.lineWidth *= 1.6;
+    for (const lane of [-1, 0, 1]) {
+      for (const t of [.24, .64]) {
+        const s = far + t * (near - far);
+        const top = y + (base - y) * t;
+        ctx.beginPath();
+        ctx.moveTo(xAt(s, lane - .27), top + (base - y) * .2);
+        ctx.lineTo(xAt(s, lane), top);
+        ctx.lineTo(xAt(s, lane + .27), top + (base - y) * .2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function pickup(item, z) {
+    const s = scale(z);
+    const x = xAt(s, item.lane);
+    const size = road * s * .17;
+    const y = ground(s) - size * .66;
+    targets.push({ x, y, radius: Math.max(24, size * .55), lane: item.lane });
+    shadow(x, ground(s), size * .7);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size / 100, size / 100);
+    const magnet = item.type === 'magnet';
+    ctx.fillStyle = magnet ? '#763ee0' : '#ec5023';
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 47, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    if (magnet) {
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(-21, -25);
+      ctx.lineTo(-21, 4);
+      ctx.arc(0, 4, 21, Math.PI, 0, true);
+      ctx.lineTo(21, -25);
+      ctx.stroke();
+      ctx.fillStyle = '#ff4861';
+      for (const x of [-28.5, 13.5]) ctx.fillRect(x, -25, 15, 13);
+    } else {
+      ctx.fillStyle = '#ffed3b';
+      ctx.fill(new Path2D('M-4 -35 L23 -35 L5 -7 L26 -7 L-14 37 L-6 6 L-25 6 Z'));
+    }
+    ctx.restore();
+  }
+
+  function car(name, lane, z, tilt, boost, lift = 0, turbo = false) {
     const s = scale(z);
     const x = xAt(s, lane);
     const y = ground(s);
     const w = carWidth * s;
-    shadow(x, y - w * .04, w);
+    shadow(x, y - w * .04, w * (1 - .28 * lift));
     ctx.save();
-    ctx.translate(x, y);
+    const rise = lift * Math.min(depth * .45, w * (course.id === 'space' ? 1.2 : .85));
+    ctx.translate(x, y - rise);
+    if ((lift || turbo) && !calm) {
+      const colors = ['#ff4772', '#ffae27', '#ffef65', '#52e79a', '#53deff', '#b993ff'];
+      for (let i = 0; i < colors.length; i++) {
+        const tail = rise + w * .68;
+        const trail = ctx.createLinearGradient(0, 0, 0, tail);
+        trail.addColorStop(0, colors[i]);
+        trail.addColorStop(1, colors[i] + '00');
+        ctx.fillStyle = trail;
+        ctx.fillRect((i - 3) * w * .085, -w * .14, w * .086, tail + w * .14);
+      }
+    }
     ctx.rotate(tilt);
-    if (boost && !calm) {
+    if (boost && !calm && !lift && !turbo) {
       const flare = ctx.createLinearGradient(0, -w * .09, 0, w * .42);
       flare.addColorStop(0, '#fff');
       flare.addColorStop(.4, '#ffdc37');
@@ -205,6 +344,10 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
     ctx.fillRect(0, horizon, width, height - horizon);
     drawRoad(d);
     roadside(d);
+    for (const item of race.features) {
+      const z = item.distance - d;
+      if (item.type === 'jump' && z < 70) ramp(z);
+    }
     if (FINISH - d < 135) finishLine(FINISH - d);
     for (let i = race.rivals.length - 1; i >= 0; i--) {
       const rival = race.rivals[i];
@@ -216,19 +359,25 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
       }
     }
     targets.length = 0;
+    for (const item of race.features) {
+      const z = item.distance - d;
+      if (item.type !== 'jump' && z > -1 && z < 55) pickup(item, z);
+    }
     for (let i = race.stars.length - 1; i >= 0; i--) {
       const star = race.stars[i];
       const z = star.distance - d;
       if (z > 85 || z < -1) continue;
       const s = scale(z);
-      const x = xAt(s, star.lane);
+      const pull = race.magnet ? Math.max(0, Math.min(1, (24 - z) / 20)) : 0;
+      const x = xAt(s, star.lane + (race.lane - star.lane) * pull);
       const y = ground(s);
       const size = Math.min(carWidth, road * .155) * s;
       targets.push({ x, y: y - size * .66, radius: Math.max(24, size * .6), lane: star.lane });
       shadow(x, y, size * .7);
       sprite('star', x, y - size * .16, size);
     }
-    car(color, race.lane, 0, calm ? 0 : (race.target - race.lane) * .09, race.boost > 0);
+    car(color, race.lane, 0, calm ? 0 : (race.target - race.lane) * .09, race.boost > 0,
+      calm ? 0 : race.jump, race.turbo > 0);
   }
 
   function laneAt(x, y) {
