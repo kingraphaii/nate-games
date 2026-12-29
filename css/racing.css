@@ -67,12 +67,12 @@
   justify-content: center;
   gap: min(1.5cqw, 3cqh);
 }
-.r-cars { width: 100%; }
+.r-cars { width: 100%; gap: 1.3cqw; }
 .r-cars button {
   position: relative;
   background: none;
   box-shadow: none;
-  width: min(14cqw, 35cqh);
+  width: min(9.5cqw, 35cqh);
   isolation: isolate;
 }
 .r-cars button::before {
@@ -131,17 +131,50 @@
   border-radius: min(2.7cqw, 2.5cqh);
   margin-bottom: .28em;
 }
-.r-garage .r-start {
+.r-modes {
+  display: flex;
+  justify-content: center;
+  gap: min(2cqw, 4cqh);
+}
+.r-modes button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .42em;
-  font-size: min(7cqw, 5cqh);
-  padding: 0 1.55em;
+  font-size: min(4.6cqw, 5cqh);
+  padding: 0 1em;
   height: 10.4cqh;
   margin-bottom: 1cqh;
 }
-.r-start img { width: 1.4em; height: 1.4em; }
+.r-modes img { width: 1.4em; height: 1.4em; object-fit: contain; }
+.r-modes button[data-cup] {
+  color: #fff;
+  background: linear-gradient(#39bcff, #0272db);
+  box-shadow: 0 5px #035aa6;
+  border: 3px solid white;
+  font-size: min(4cqw, 3.7cqh);
+  line-height: 1;
+}
+.r-modes button[data-cup=moon] { background: linear-gradient(#a679ff, #6631c7); box-shadow: 0 5px #432483; }
+.r-modes small { display: block; font-size: .68em; margin-top: .18em; }
+.r-modes span { text-shadow: 0 2px #19315d87; }
+.r-modes [data-cup] img { width: 1.8em; height: 1.8em; }
+.r-leg {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .2em .65em;
+  border-radius: 40px;
+  font-size: max(.7em, 12px);
+  background: #123360;
+  color: white;
+  white-space: nowrap;
+}
+/* The countdown, power-up name and cup label share the same space. */
+.rally:has(.r-effect:not(:empty), .r-prompt:not(:empty)) .r-leg { visibility: hidden; }
+.r-result-score small img { width: 2em; height: 1.4em; object-fit: contain; }
+
 
 .r-cars button[aria-disabled=true] img { opacity: .78; }
 .r-cars span:not(:empty) {
@@ -290,22 +323,22 @@ body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
 
 @container (aspect-ratio < 1.26) {
   .r-garage {
-    grid-template-rows: 12% 41% 32% 15%;
+    grid-template-rows: 10% 46% 29% 15%;
     background-size: auto 39%, 100% 100%;
   }
   .r-garage h3 { font-size: min(10cqw, 8cqh); }
-  .r-cars, .r-tracks { display: grid; grid-template-columns: repeat(3, auto); gap: 2cqh 3cqw; }
+  .r-cars, .r-tracks { display: grid; grid-template-columns: repeat(3, auto); gap: 1.6cqh 3cqw; }
   .r-tracks { gap: 1.5cqh 2.5cqw; }
-  .r-cars button { width: min(28cqw, 22cqh); }
-  .r-cars button[aria-pressed=true] img { transform: translateY(-3cqw) scale(1.08); }
+  .r-cars button { width: min(28cqw, 17cqh); }
+  .r-cars button[aria-pressed=true] img { transform: translateY(-1cqh) scale(1.05); }
   .r-cars button[aria-pressed=true]::after { right: 0; bottom: -8%; }
-  .r-garage .r-start { height: 10cqh; }
+  .r-modes button { height: 10cqh; }
   .r-tracks button { width: 29cqw; font-size: min(4cqw, 3cqh); }
-  .r-tracks img { height: min(17cqw, 7cqh); }
+  .r-tracks img { height: min(17cqw, 6cqh); }
 }
 @container (aspect-ratio < 1) {
   .r-hud { top: 12px; }
-  .r-hud > :not(.r-progress) { height: min(14cqw, 7cqh); min-height: 44px; }
+  .r-hud > :not(.r-progress, .r-leg) { height: min(14cqw, 7cqh); min-height: 44px; }
   .r-progress { margin: auto 4cqw auto 1cqw; flex: 1; }
 }
 @container (height < 435px) {
@@ -313,9 +346,10 @@ body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
 }
 @container (height < 435px) and (aspect-ratio >= 1.26) {
   .r-garage { grid-template-rows: 19% 35% 24% 22%; }
-  .r-tracks button { font-size: min(1.99cqw, 4.4cqh); }
+  .r-tracks button { font-size: max(10px, min(1.99cqw, 4.4cqh)); }
   .r-tracks img { height: 8cqh; }
-  .r-garage .r-start { min-height: 40px; font-size: 18px; margin-bottom: 3cqh; }
+  .r-modes button { font-size: 18px; margin-bottom: 3cqh; }
+  .r-modes button[data-cup] { font-size: 16px; }
 }
 @container (height < 435px) {
   .r-result { grid-template-columns: auto auto; align-items: center; }
@@ -323,4 +357,22 @@ body:has(.rally) .sticker-unlock-name { font-size: 1rem; }
   .r-result-score { font-size: 18px; }
   .r-result h3 { font-size: 24px; }
   .r-result > img { width: 48px; }
+}
+
+@container (width < 720px) {
+  .r-modes { width: 96%; }
+  .r-modes button { flex: 1; padding: 0; gap: .12em; }
+  .r-cars span:not(:empty) { font-size: 11px; padding: 2px; }
+  .r-cars button[aria-pressed=true]::after { font-size: 12px; }
+}
+@container (width < 510px) {
+  .r-modes [data-cup] img { width: 1.25em; height: 1.25em; }
+  .r-modes small { font-size: max(.68em, 11px); }
+  .r-modes button[data-cup] { font-size: min(4cqw, 18px); border-width: 2px; }
+  .r-cars span:not(:empty) { font-size: 10px; }
+}
+@container (height < 435px) and (aspect-ratio < 1.26) {
+  .r-cars { gap: 1cqh 9cqw; }
+  .r-tracks { gap: 2cqh 2cqw; }
+  .r-tracks button { font-size: 12px; }
 }

@@ -1,24 +1,28 @@
+import { drawReaction, drawToy } from './toys.js';
 import { FINISH } from './race.js';
 
-export const CARS = ['red', 'blue', 'gold', 'dino', 'buggy', 'rocket'];
+export const CARS = ['red', 'blue', 'gold', 'dino', 'buggy', 'rocket', 'shark', 'bee', 'dragon'];
 
 // Keep ramps and power-ups between the rows of stars.
 const jump = distance => ({ type: 'jump', distance });
 const magnet = (distance, lane) => ({ type: 'magnet', distance, lane });
 const turbo = (distance, lane) => ({ type: 'turbo', distance, lane });
+const cone = (distance, lane) => ({ type: 'cone', distance, lane });
+const ball = (distance, lane) => ({ type: 'ball', distance, lane });
+const splash = (distance, lane) => ({ type: 'splash', distance, lane });
 export const TRACKS = [
   { id: 'hills', title: 'Sunny Hills', turn: .038, tree: 'apple', prop: 'flowers', ground: '#85ca2c', shade: '#62bd37',
-    features: [jump(39), magnet(91, 0), jump(169), turbo(221, 1), jump(273)] },
+    features: [jump(39), magnet(91, 0), cone(117, 0), jump(169), turbo(221, 1), ball(247, -1), jump(273), splash(325, 1)] },
   { id: 'bay', title: 'Sunset Bay', turn: -.03, tree: 'palm', prop: 'parasol', ground: '#ffdc8e', shade: '#ffb95a',
-    features: [turbo(39, 0), jump(91), magnet(143, -1), jump(195), turbo(273, 1)] },
+    features: [turbo(39, 0), ball(65, 0), jump(91), magnet(143, -1), splash(169, -1), jump(195), ball(247, 1), turbo(273, 1)] },
   { id: 'snow', title: 'Snowy Pines', turn: .052, tree: 'pine', prop: 'snowman', ground: '#e0f6ff', shade: '#a0d4ff',
-    features: [jump(65), jump(117), magnet(169, 0), turbo(221, -1), jump(273)] },
+    features: [cone(39, 1), jump(65), jump(117), magnet(169, 0), splash(195, 0), turbo(221, -1), cone(247, -1), jump(273)] },
   { id: 'jungle', title: 'Dino Jungle', turn: -.058, tree: 'palm', prop: 'flowers', ground: '#80cd0f', shade: '#02ad62',
-    features: [jump(39), turbo(91, 1), jump(143), jump(195), magnet(247, 0), jump(299)] },
+    features: [jump(39), turbo(91, 1), splash(117, 0), jump(143), jump(195), magnet(247, 0), ball(273, 1), jump(299)] },
   { id: 'candy', title: 'Candy Valley', turn: .044, tree: 'sweet', prop: 'flowers', ground: '#fb80b9', shade: '#e568bc',
-    features: [magnet(39, 0), jump(91), turbo(143, -1), magnet(195, 1), jump(247), turbo(299, 0)] },
+    features: [magnet(39, 0), ball(65, -1), jump(91), turbo(143, -1), cone(169, 0), magnet(195, 1), ball(221, 1), jump(247), turbo(299, 0)] },
   { id: 'space', title: 'Moon Run', turn: -.036, tree: 'crystal', prop: 'crater', ground: '#b384f5', shade: '#5d4bac',
-    features: [turbo(39, 0), jump(65), magnet(117, 1), jump(169), turbo(221, 0), jump(247), jump(299)] },
+    features: [turbo(39, 0), jump(65), magnet(117, 1), cone(143, 0), jump(169), turbo(221, 0), jump(247), jump(299), ball(325, -1)] },
 ];
 
 export const art = name => `assets/racing/${name}.webp`;
@@ -27,7 +31,10 @@ export const art = name => `assets/racing/${name}.webp`;
 export function makeTrack(canvas, course, color, calm, leftButton) {
   const ctx = canvas.getContext('2d');
   const pictures = {};
-  const others = CARS.filter(car => car !== color).slice(0, 2);
+  // Keep the same rival pair throughout each championship.
+  const grid = ['jungle', 'candy', 'space'].includes(course.id)
+    ? ['bee', 'dragon', 'shark'] : ['red', 'blue', 'gold'];
+  const others = grid.filter(car => car !== color).slice(0, 2);
   for (const name of new Set([color, ...others, course.id, course.prop, course.tree, 'star', 'flag'])) {
     if (name === 'sweet' || name === 'crystal' || name === 'crater') continue;
     const img = new Image();
@@ -38,11 +45,27 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
   let width, height, horizon, depth, road, bend, carWidth;
   let field, asphalt;
   const targets = [];
+  let scene, disposed = false;
+
+  function useCanvas() {
+    scene?.dispose();
+    scene = null;
+  }
+
+  // Load 3D only during a race. The canvas stays playable while WebGL starts.
+  if (!calm && window.WebGL2RenderingContext) {
+    import('./scene.js').then(({ createScene }) => {
+      if (disposed) return;
+      scene = createScene(canvas, [color, ...others], useCanvas);
+      scene?.resize(width, height);
+    }).catch(useCanvas);
+  }
 
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height) return;
+    scene?.resize(width, height);
     const dpr = Math.min(devicePixelRatio, 2);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -324,13 +347,15 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
       ctx.lineTo(w * .105, -w * .09);
       ctx.fill();
     }
-    sprite(name, 0, 0, w);
+    if (scene) scene.car(name, x, y - rise, w, z, tilt, lift);
+    else sprite(name, 0, 0, w);
     ctx.restore();
   }
 
   function draw(race) {
     if (!width || !height) return;
     const d = race.distance;
+    scene?.begin(d);
     bend = Math.sin(course.turn * d + .45) * road * (calm ? .065 : .245);
     const sky = pictures[course.id];
     const skyWidth = Math.max(width * 1.06, horizon * 3.6);
@@ -361,7 +386,14 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
     targets.length = 0;
     for (const item of race.features) {
       const z = item.distance - d;
-      if (item.type !== 'jump' && z > -1 && z < 55) pickup(item, z);
+      if (item.type === 'jump' || z < -1 || z > 55) continue;
+      if (item.type === 'magnet' || item.type === 'turbo') pickup(item, z);
+      else {
+        const s = scale(z);
+        const x = xAt(s, item.lane), y = ground(s), size = carWidth * .67 * s;
+        drawToy(ctx, item, x, y, size, d, calm);
+        targets.push({ x, y: y - size * .35, radius: Math.max(24, size * .5), lane: item.lane });
+      }
     }
     for (let i = race.stars.length - 1; i >= 0; i--) {
       const star = race.stars[i];
@@ -374,10 +406,15 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
       const size = Math.min(carWidth, road * .155) * s;
       targets.push({ x, y: y - size * .66, radius: Math.max(24, size * .6), lane: star.lane });
       shadow(x, y, size * .7);
-      sprite('star', x, y - size * .16, size);
+      if (scene) scene.star(x, y - size * .66, size, z);
+      else sprite('star', x, y - size * .16, size);
     }
     car(color, race.lane, 0, calm ? 0 : (race.target - race.lane) * .09, race.boost > 0,
       calm ? 0 : race.jump, race.turbo > 0);
+    if (race.reaction) {
+      drawReaction(ctx, race.reaction, xAt(1, race.reaction.lane), ground(1), carWidth, calm);
+    }
+    scene?.render();
   }
 
   function laneAt(x, y) {
@@ -391,5 +428,9 @@ export function makeTrack(canvas, course, color, calm, leftButton) {
   }
 
   resize();
-  return { draw, resize, laneAt };
+  function dispose() {
+    disposed = true;
+    useCanvas();
+  }
+  return { draw, resize, laneAt, dispose };
 }

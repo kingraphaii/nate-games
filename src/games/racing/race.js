@@ -4,7 +4,7 @@ export const STAR_COUNT = 12;
 export const FINISH = SPACING * (STAR_COUNT + 1);
 export const BOOST = 1.3;
 const AIR_TIME = 1.2;
-export const UNLOCK_AT = [1, 3, 6];
+export const UNLOCK_AT = [1, 3, 6, 8, 10, 12];
 
 export function unlockedCount(finishes) {
   return 3 + UNLOCK_AT.filter(n => finishes >= n).length;
@@ -21,7 +21,7 @@ export function createRace(shuffle, features = []) {
   return {
     distance: 0, lane: 0, target: 0, boost: 0, score: 0,
     features: [...features].sort((a, b) => a.distance - b.distance),
-    event: null, jump: 0, airTime: 0, magnet: 0, turbo: 0,
+    event: null, reaction: null, jump: 0, airTime: 0, magnet: 0, turbo: 0,
     stars: lanes.map((lane, i) => ({ lane, distance: (i + 1) * SPACING })),
     rivals: [
       { lane: -1, distance: 7, speed: 11.55 },
@@ -45,6 +45,10 @@ function updateFeatures(race, dt) {
   const t = race.airTime / AIR_TIME;
   race.jump = 4 * t * (1 - t);
 
+  if (race.reaction) {
+    race.reaction.age += dt;
+    if (race.reaction.age >= .85) race.reaction = null;
+  }
   const next = race.features[0];
   if (!next) return;
   const gap = next.distance - race.distance;
@@ -58,7 +62,11 @@ function updateFeatures(race, dt) {
     }
     if (gap > 4 || Math.abs(next.lane - race.lane) > .65) return;
     if (next.type === 'magnet') race.magnet = 3.5;
-    if (next.type === 'turbo') race.turbo = 2;
+    else if (next.type === 'turbo') race.turbo = 2;
+    else {
+      if (gap > 2 || race.jump > .1) return;
+      race.reaction = { type: next.type, lane: next.lane, age: 0 };
+    }
   }
   race.event = next.type;
   race.features.shift();
