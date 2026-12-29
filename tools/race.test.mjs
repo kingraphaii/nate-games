@@ -52,7 +52,7 @@ test('a rival stays in view until the final stretch on a perfect drive', () => {
 });
 
 test('every finish counts towards a car, regardless of place', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 100].map(unlockedCount), [3, 4, 4, 5, 5, 5, 6, 6, 6]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 100].map(unlockedCount), [3, 4, 4, 5, 5, 5, 6, 6, 7, 8, 9, 9]);
 });
 
 test('a ramp launches each lane once and the car lands automatically', () => {
@@ -131,5 +131,22 @@ test('all tracks give a hands-free jump, a power-up and a finish, and reward ste
         assert.ok(events.has('magnet') || events.has('turbo'), course.id);
       }
     }
+  }
+});
+
+test('toy obstacles react once on contact, without a penalty or extra input', () => {
+  for (const type of ['cone', 'splash', 'ball']) {
+    const race = createRace(a => a, [{ type, lane: 0, distance: 14 }, { type, lane: 1, distance: 40 }]);
+    const clear = createRace(a => a);
+    const hits = [];
+    for (let i = 0; i < 30 * 60; i++) {
+      advance(race, 1 / 60);
+      advance(clear, 1 / 60);
+      if (race.event) hits.push(race.reaction.type);
+      assert.equal(race.distance, clear.distance);
+    }
+    assert.deepEqual(hits, [type]);
+    assert.equal(race.reaction, null);
+    assert.equal(race.score, clear.score);
   }
 });

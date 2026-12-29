@@ -12,7 +12,7 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v10';
+const CACHE = 'little-games-v11';
 
 const ASSETS = [
   './',
@@ -46,6 +46,12 @@ const ASSETS = [
   'assets/games/memory.webp',
   'assets/games/racing.webp',
   // Cars, scenery and rewards
+  'assets/racing/shark-front.webp',
+  'assets/racing/shark.webp',
+  'assets/racing/bee-front.webp',
+  'assets/racing/bee.webp',
+  'assets/racing/dragon-front.webp',
+  'assets/racing/dragon.webp',
   'assets/racing/buggy-front.webp',
   'assets/racing/buggy.webp',
   'assets/racing/candy.webp',
@@ -99,6 +105,12 @@ const ASSETS = [
   // Games
   'src/games/animals/portraits.js',
   'src/games/memory/game.js',
+  'src/vendor/three/three.core.min.js',
+  'src/vendor/three/three.module.min.js',
+  'src/games/racing/cups.js',
+  'src/games/racing/models.js',
+  'src/games/racing/scene.js',
+  'src/games/racing/toys.js',
   'src/games/racing/game.js',
   'src/games/racing/race.js',
   'src/games/racing/track.js',

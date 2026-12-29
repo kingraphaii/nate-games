@@ -1,4 +1,5 @@
 import { advance, createRace, FINISH, place, STAR_COUNT, steer, UNLOCK_AT, unlockedCount } from './race.js';
+import { CUPS, readCup, finishLeg, nextLeg } from './cups.js';
 import { stickerState } from '../../core/stickers.js';
 import { art, CARS, makeTrack, TRACKS } from './track.js';
 
@@ -23,6 +24,8 @@ export default {
     let color = CARS.slice(0, available).includes(saved) ? saved : CARS[0];
     const savedTrack = ctx.settings.get('track');
     let course = TRACKS.find(t => t.id === savedTrack) || TRACKS[0];
+    const getCup = cup => readCup(ctx.settings.get('cup:' + cup.id));
+    let cup, standings;
     let frame, last, race, track, countdown, phase;
     const $ = selector => root.querySelector(selector);
     root.innerHTML = `
@@ -35,7 +38,10 @@ export default {
           <div class="r-tracks" role="group" aria-label="Track">
             ${TRACKS.map(t => `<button data-track="${t.id}">${image(t.id)}<span>${t.title}</span></button>`).join('')}
           </div>
-          <button class="r-go r-start">${image('flag')} Race!</button>
+          <div class="r-modes" role="group" aria-label="Single race or championship">
+            <button class="r-go r-start">${image('flag')} Race!</button>
+            ${CUPS.map(c => `<button data-cup="${c.id}">${image('cup')}<span>${c.title}<small></small></span></button>`).join('')}
+          </div>
         </div>
         <canvas class="r-road" aria-label="Move the mouse, tap a lane or use the arrow keys to collect stars"></canvas>
         <div class="r-hud">
@@ -43,6 +49,7 @@ export default {
           <div class="r-progress" role="progressbar" aria-label="Race distance" aria-valuemin="0" aria-valuemax="100">
             <div></div>${image('flag')}
           </div>
+          <div class="r-leg" hidden></div>
           <span class="r-place"></span>
           <button class="r-pause" aria-label="Pause"><i></i><i></i></button>
         </div>
@@ -77,6 +84,12 @@ export default {
 
     function select() {
       const count = finishes();
+      for (const c of CUPS) {
+        const entry = getCup(c);
+        const leg = nextLeg(entry.scores);
+        const badge = garage.querySelector(`[data-cup="${c.id}"] small`);
+        badge.textContent = leg > 1 ? `Race ${leg} of 3` : entry.best ? `Best ${entry.best} / 9` : '3 races';
+      }
       garage.style.setProperty('--sky', `url("${new URL(art(course.id), document.baseURI)}")`);
       for (const button of garage.querySelectorAll('button[data-car]')) {
         const index = CARS.indexOf(button.dataset.car);
@@ -109,6 +122,8 @@ export default {
         course = TRACKS.find(t => t.id === button.dataset.track);
         ctx.settings.set('track', course.id);
       } else {
+        cup = CUPS.find(c => c.id === button.dataset.cup);
+        if (cup) standings = getCup(cup);
         start();
         return;
       }
@@ -120,7 +135,7 @@ export default {
       garage.hidden = next !== 'garage';
       overlay.hidden = next !== 'paused' && next !== 'finish';
       canvas.hidden = next === 'garage';
-      $('.r-next').hidden = next !== 'finish';
+      $('.r-next').hidden = next !== 'finish' || !!cup;
       for (const el of root.querySelectorAll('.r-turn, .r-hud, .r-prompt, .r-effect')) el.hidden = next !== 'race';
     }
     function updateHud() {
@@ -133,7 +148,19 @@ export default {
       if (position.textContent !== rank) position.textContent = rank;
     }
 
+    function clearTrack() {
+      track?.dispose?.();
+      track = null;
+    }
+
     function start() {
+      clearTrack();
+      $('.r-leg').hidden = !cup;
+      if (cup) {
+        const leg = nextLeg(standings.scores);
+        course = TRACKS.find(t => t.id === cup.tracks[leg - 1]);
+        $('.r-leg').textContent = `${cup.title} · ${leg}/3`;
+      }
       showPhase('race');
       prize = null;
       effect.textContent = '';
@@ -143,7 +170,7 @@ export default {
       updateHud();
       countdown = 2.1;
       prompt.textContent = '3';
-      ctx.speak('Move to the stars!');
+      ctx.speak(cup ? `${cup.title}! Race ${nextLeg(standings.scores)}! ${course.title}!` : 'Move to the stars!');
       run();
     }
     function run() {
@@ -170,7 +197,11 @@ export default {
         ctx.audio.pop({ pitch: 1.45 });
         ctx.audio.swoosh({ pitch: 1.25, volume: .16 });
       }
-      if (race.event) {
+      if (race.event === 'splash') {
+        ctx.audio.swoosh({ pitch: .65, volume: .35 });
+      } else if (race.event === 'cone' || race.event === 'ball') {
+        ctx.audio.pop({ pitch: race.event === 'cone' ? .72 : 1.8 });
+      } else if (race.event) {
         const jump = race.event === 'jump';
         ctx.audio.tone(jump ? 220 : 440, { type: 'sine', glide: jump ? 3 : 2, duration: jump ? .48 : .26, volume: .25 });
         if (race.event === 'turbo') ctx.audio.swoosh({ pitch: .8, volume: .4 });
@@ -201,7 +232,20 @@ export default {
       prize = next > available ? CARS[next - 1] : null;
       available = next;
       trophy.src = art(prize ? prize + '-front' : 'cup');
-      if (prize) {
+      if (cup) {
+        const result = finishLeg(standings, rank, race.rivals.map(car => car.distance));
+        standings = result.save;
+        ctx.settings.set('cup:' + cup.id, standings);
+        const final = result.leg === 3;
+        const headline = final ? cup.title : `${cup.title} · ${result.leg}/3`;
+        const summary = final ? `Best ${standings.best} / 9` : `${course.title} · +${4 - rank}`;
+        if (final) trophy.src = art('cup');
+        $('.r-result h3').textContent = headline;
+        $('.r-result-score').innerHTML = `${PLACES[result.rank - 1]} · ${result.points} ${result.points === 1 ? 'point' : 'points'}
+          <small>${summary}${prize ? ' · New car! ' + image(prize + '-front') : ''}</small>`;
+        again.textContent = final ? 'Race again' : 'Next race';
+        ctx.speak(final ? `You finished the ${cup.title}! ${result.points} points!` : 'Great race!');
+      } else if (prize) {
         $('.r-result h3').textContent = 'New car!';
         again.textContent = 'Try it!';
         ctx.speak('You got a new car!');
@@ -219,7 +263,7 @@ export default {
       showPhase('paused');
       trophy.src = art('cup');
       $('.r-result h3').textContent = 'Paused';
-      $('.r-result-score').textContent = course.title;
+      $('.r-result-score').textContent = cup ? `${cup.title} · ${course.title}` : course.title;
       again.textContent = 'Resume';
       again.focus({ preventScroll: true });
     }
@@ -238,7 +282,7 @@ export default {
         track.resize();
         run();
       } else {
-        if (prize) {
+        if (prize && !cup) {
           color = prize;
           ctx.settings.set('car', color);
           select();
@@ -247,6 +291,12 @@ export default {
       }
     };
     $('.r-change').onclick = () => {
+      clearTrack();
+      if (cup) {
+        cup = null;
+        course = TRACKS.find(t => t.id === ctx.settings.get('track')) || TRACKS[0];
+        select();
+      }
       showPhase('garage');
       $('.r-start').focus({ preventScroll: true });
     };
@@ -303,6 +353,7 @@ export default {
 
     return () => {
       cancelAnimationFrame(frame);
+      clearTrack();
       observer.disconnect();
       window.removeEventListener('keydown', keydown, true);
       document.removeEventListener('visibilitychange', onVisibility);

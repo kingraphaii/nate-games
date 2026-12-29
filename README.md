@@ -35,8 +35,13 @@ server — and is hosted free on **GitHub Pages**.
   You can also tap a lane or press one arrow key at a time.
   The car jumps automatically on ramps. A magnet attracts stars across all lanes. A lightning bolt gives a turbo boost.
   Each of the six tracks has twelve stars and a separate best score.
-  Finish one race for the dinosaur car, three for the buggy and six for the rocket. Every finish counts.
+  Hit a foam cone, bounce a beach ball or splash through water. You keep your speed and stars.
+  Every finish counts towards a new car. The dinosaur, buggy and rocket unlock after 1, 3 and 6 races.
+  Finish 8 races for the shark, 10 for the bee and 12 for the dragon.
   Use **Pause** or press `Escape` to stop the race. Select **Resume** to continue.
+- Select **Sunny Cup** or **Moon Cup** for a championship. Each cup includes three races.
+  First place earns three points. Second place earns two points. Third place earns one point.
+  Select the same cup to continue after a completed race. The device saves the best total for each cup.
 - **Goal** starts a challenge in Bubble Pop, Balloon Bash or Fruit Slice.
   Free three fish, pop three gold balloons or slice three rainbow fruits. Select **Again** to repeat the challenge.
   **Slow** halves the speed. Each game saves its own speed setting.
@@ -126,4 +131,6 @@ Every push to `main` is deployed automatically by the GitHub Actions workflow in
 ## License
 
 The code uses the [MIT licence](LICENSE).
+Star Racers uses [Three.js 0.180.0](src/vendor/three/LICENSE) for the cars and stars.
+The offline cache includes both Three.js modules. The game uses canvas graphics when WebGL 2 is unavailable or the device requests reduced motion.
 [Lilita One](assets/fonts/lilita-one-LICENSE.txt) and [Fredoka](assets/fonts/fredoka-LICENSE.txt) use the SIL Open Font License 1.1.
