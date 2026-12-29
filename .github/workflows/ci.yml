@@ -31,8 +31,8 @@ jobs:
       - name: Smoke-load the game and theme registries
         run: node tools/smoke.mjs
 
-      - name: Test pointer controls
-        run: node --test tools/pointer.test.mjs
+      - name: Test pointer controls and race rules
+        run: node --test tools/*.test.mjs
 
       - name: Verify the service-worker precache
         run: node tools/check-sw.mjs

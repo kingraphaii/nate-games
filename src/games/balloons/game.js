@@ -43,8 +43,8 @@ const scene = `
     <div class="balloons-layer juice-layer"></div>
   </div>`;
 
-function makeTarget(el, ctx) {
-  const golden = Math.random() < .1;
+function makeTarget(el, ctx, guaranteed = false) {
+  const golden = guaranteed || Math.random() < .1;
   const [light, color] = golden ? ['#ffff89', '#ffbc00'] : ctx.pick(COLORS);
   const eyes = ctx.pick([
     '<ellipse cx="30" cy="58" rx="5" ry="7"/><ellipse cx="70" cy="58" rx="5" ry="7"/>',
@@ -82,9 +82,17 @@ export default {
   mount(root, ctx) {
     return mountFloaters(root, ctx, {
       scene, prefix: 'bal', makeTarget,
+      goal: {
+        prompt: 'Pop three gold balloons!',
+        praise: 'Golden balloon!',
+        icon: `<svg viewBox="0 0 100 125">
+          <ellipse cx="50" cy="53" rx="46" ry="52" fill="#ffbe16" stroke="#e38b00" stroke-width="4"/>
+          <path fill="#ffad00" d="M50 94 36 122H64Z"/>
+          <path fill="white" d="M50 18 60 41 84 44 66 61 70 85 50 74 30 85 34 61 16 44 40 41Z"/>
+        </svg>`,
+      },
       sound(ctx, pitch, bonus) {
         ctx.audio.burst({ pitch, volume: bonus ? .6 : .5 });
-        if (bonus) ctx.speak('Golden balloon!');
       },
     });
   },

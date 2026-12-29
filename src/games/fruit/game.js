@@ -42,17 +42,19 @@ const FRUITS = [
     <path fill="#2449ac" d="M58 23L68 34L82 33L76 45L81 55L65 52L54 60L55 46L43 38L57 35Z"/>` },
 ];
 
+const rainbowMark = `<g stroke-width="5" fill="none">
+  <path stroke="#ff5489" d="M25 63A25 25 0 0 1 75 63"/>
+  <path stroke="#ffcd32" d="M30 63A20 20 0 0 1 70 63"/>
+  <path stroke="#4add7c" d="M35 63A15 15 0 0 1 65 63"/>
+  <path stroke="#4d99ff" d="M40 63A10 10 0 0 1 60 63"/>
+  <circle fill="white" cx="33" cy="64" r="8"/><circle fill="white" cx="67" cy="64" r="8"/>
+</g>`;
+
 function fruitArt(def, special) {
   return `<svg aria-hidden="true" viewBox="0 0 100 100" fill="${def.color}">
     ${def.art}
     <path d="M24 41l-2 6" stroke="white" stroke-opacity=".72" stroke-width="7" stroke-linecap="round"/>
-    ${special ? `<g stroke-width="5" fill="none">
-      <path stroke="#ff5489" d="M25 63A25 25 0 0 1 75 63"/>
-      <path stroke="#ffcd32" d="M30 63A20 20 0 0 1 70 63"/>
-      <path stroke="#4add7c" d="M35 63A15 15 0 0 1 65 63"/>
-      <path stroke="#4d99ff" d="M40 63A10 10 0 0 1 60 63"/>
-      <circle fill="white" cx="33" cy="64" r="8"/><circle fill="white" cx="67" cy="64" r="8"/>
-    </g>` : ''}
+    ${special ? rainbowMark : ''}
   </svg>`;
 }
 
@@ -97,7 +99,11 @@ export default {
     const layer = root.querySelector('#fr-layer');
     const canvas = root.querySelector('#fr-blade');
     const bctx = canvas.getContext('2d');
-    const board = scoreBoard(stage, ctx, 'fr');
+    const board = scoreBoard(stage, ctx, 'fr', {
+      prompt: 'Slice three rainbow fruits!',
+      praise: 'Rainbow fruit!',
+      icon: `<svg viewBox="14 15 72 72"><circle cx="50" cy="51" r="35" fill="#79cbff"/>${rainbowMark}</svg>`,
+    });
     const fruits = new Set();
     let rafId = null;
     let lastTime = 0;
@@ -119,13 +125,13 @@ export default {
     window.addEventListener('resize', sizeCanvas);
 
     /** Toss one fruit up from near the bottom with a gentle arc. */
-    function spawnOne(lane, lanes, initial = false) {
+    function spawnOne(lane, lanes, initial = false, rainbow = false) {
       if (fruits.size >= MAX_FRUIT) return;
       const rect = layer.getBoundingClientRect();
       if (rect.width === 0) return;
 
       const size = MIN_SIZE + Math.random() * (MAX_SIZE - MIN_SIZE);
-      const special = Math.random() < SPECIAL_CHANCE;
+      const special = rainbow || Math.random() < SPECIAL_CHANCE;
       const def = ctx.pick(FRUITS);
 
       const el = document.createElement('div');
@@ -189,8 +195,6 @@ export default {
       });
 
       splitInHalves(f);
-
-      if (f.special) ctx.speak('Rainbow fruit!');
     }
 
     /** Replace a fruit with two halves that tumble apart and fall away. */
@@ -312,7 +316,10 @@ export default {
 
       board.tick(now);
       elapsed += dt;
-      if (elapsed >= 1.16 || !fruits.size) {
+      const needsRainbow = board.remaining && ![...fruits].some(f => f.special);
+      if (needsRainbow) {
+        spawnOne(0, 1, true, true);
+      } else if (elapsed >= 1.16 || !fruits.size) {
         elapsed = 0;
         toss();
       }

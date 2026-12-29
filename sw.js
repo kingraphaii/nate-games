@@ -12,13 +12,14 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v8';
+const CACHE = 'little-games-v9';
 
 const ASSETS = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/style.css',
+  'css/racing.css',
   'assets/icon-192.png',
   'assets/icon-512.png',
   'assets/maskable-512.png',
@@ -42,6 +43,27 @@ const ASSETS = [
   'assets/games/numbers.webp',
   'assets/games/peekaboo.webp',
   'assets/games/trace.webp',
+  'assets/games/memory.webp',
+  'assets/games/racing.webp',
+  // Cars, scenery and rewards
+  'assets/racing/apple.webp',
+  'assets/racing/bay.webp',
+  'assets/racing/blue-front.webp',
+  'assets/racing/blue.webp',
+  'assets/racing/cup.webp',
+  'assets/racing/flag.webp',
+  'assets/racing/flowers.webp',
+  'assets/racing/gold-front.webp',
+  'assets/racing/gold.webp',
+  'assets/racing/hills.webp',
+  'assets/racing/palm.webp',
+  'assets/racing/parasol.webp',
+  'assets/racing/pine.webp',
+  'assets/racing/red-front.webp',
+  'assets/racing/red.webp',
+  'assets/racing/snow.webp',
+  'assets/racing/snowman.webp',
+  'assets/racing/star.webp',
   // Core shell
   'src/core/app.js',
   'src/core/audio.js',
@@ -66,6 +88,11 @@ const ASSETS = [
   'src/themes/dino.js',
   'src/themes/farm.js',
   // Games
+  'src/games/animals/portraits.js',
+  'src/games/memory/game.js',
+  'src/games/racing/game.js',
+  'src/games/racing/race.js',
+  'src/games/racing/track.js',
   'src/games/index.js',
   'src/games/animals/game.js',
   'src/games/balloons/game.js',

@@ -116,10 +116,10 @@ export function injectJuiceStyles() {
       transform-origin:left center; border-radius:999px; }
     .juice-combo.pop { animation:juiceComboPop .35s ease; }
     @keyframes juiceComboPop { 0%,100%{transform:scale(1)} 45%{transform:scale(1.22)} }
-    .juice-stage { position:relative; width:100%; height:100%; overflow:hidden; isolation:isolate; }
+    .juice-stage { position:relative; width:100%; height:100%; overflow:hidden; isolation:isolate; container-type:inline-size; }
     .juice-stage svg { pointer-events:none; }
     .juice-layer { position:absolute; inset:0; touch-action:none; overflow:hidden; }
-    .juice-score, .juice-speed {
+    .juice-score, .juice-speed, .juice-goal {
       position:absolute; top:10px; z-index:5; min-height:44px; padding:4px 14px;
       display:flex; align-items:center; justify-content:center; gap:7px;
       background:#fff; color:#17395e; font:900 clamp(1rem,2.3vw,1.35rem)/1 var(--font);
@@ -129,7 +129,35 @@ export function injectJuiceStyles() {
     .juice-score svg { width:29px; height:29px; }
     .juice-speed { right:10px; font-size:1rem; cursor:pointer; }
     .juice-speed[aria-pressed=true] { background:#ffeb92; }
+    .juice-goal { left:50%; translate:-50% 0; gap:9px; font-size:1rem; cursor:pointer; }
+    .juice-goal[aria-pressed=true] { background:#183c6a; color:white; }
+    .juice-goal.is-done { background:#ffe25c; }
+    .juice-goal-pics { display:flex; align-items:center; gap:4px; }
+    .juice-goal-pics svg { width:32px; height:32px; }
+    .juice-goal[aria-pressed=true]::after { content:'×'; font:800 1.3rem/1 var(--font); }
+    .juice-goal-pics span { display:flex; position:relative; }
+    .juice-goal-pics .lit::after {
+      content:'✓'; position:absolute; right:-1px; bottom:-2px; display:grid; place-items:center;
+      border:2px solid white; border-radius:50%; width:1.1em; height:1.1em;
+      background:#008364; color:white; font:900 .8rem/1 system-ui;
+    }
     .juice-speed:active { translate:0 3px; }
+    .juice-goal:active { translate:-50% 3px; }
+    @container (width < 630px) {
+      .juice-goal[aria-pressed=true] .juice-goal-label { display:none; }
+      .juice-goal, .juice-speed, .juice-score { padding:4px 9px; gap:4px; font-size:.95rem; }
+      .juice-goal-pics svg { width:27px; height:27px; }
+      .juice-goal-pics { gap:2px; }
+      .juice-goal-pics .lit::after { font-size:.68rem; }
+      .juice-score svg { width:22px; }
+    }
+    @container (width < 360px) {
+      .juice-speed, .juice-score { padding:4px 7px; font-size:.88rem; }
+      .juice-score svg { width:17px; }
+      .juice-goal { padding:4px 7px; }
+      .juice-goal-pics svg { width:23px; height:23px; }
+      .juice-goal.is-done .juice-goal-pics span:not(:first-child) { display:none; }
+    }
     .juice-stage .juice-combo { position:absolute; z-index:5; top:62px; left:10px; margin:0;
       pointer-events:none; background:#214271; }
     .juice-target { position:absolute; top:0; left:0; padding:0; border:none; cursor:pointer;
@@ -144,8 +172,57 @@ export function injectJuiceStyles() {
   document.head.appendChild(css);
 }
 
+/** Optional picture goal. The main score keeps counting during free play and goals. */
+function pictureGoal(stage, ctx, goal) {
+  const goalButton = stage.querySelector('.juice-goal');
+  const pics = goalButton.querySelector('.juice-goal-pics');
+  const caption = goalButton.querySelector('.juice-goal-label');
+  let remaining = 0;
+  function showGoal(done = false) {
+    const active = remaining > 0;
+    const action = active ? 'Stop goal' : done ? 'Again' : 'Goal';
+    caption.textContent = active ? goal.prompt : action;
+    goalButton.setAttribute('aria-pressed', String(active));
+    goalButton.classList.toggle('is-done', done);
+    goalButton.setAttribute('aria-label', active
+      ? `${action}. ${goal.prompt} ${3 - remaining} of 3.`
+      : `${action}. ${goal.prompt}`);
+    pics.innerHTML = `<span>${goal.icon}</span>`.repeat(active || done ? 3 : 1);
+    if (active || done) {
+      for (let i = 0; i < 3 - remaining; i++) pics.children[i].classList.add('lit');
+    }
+  }
+  showGoal();
+  goalButton.onclick = () => {
+    remaining = remaining ? 0 : 3;
+    showGoal();
+    ctx.audio.pop();
+    if (remaining) ctx.speak(goal.prompt);
+  };
+
+  return {
+    get remaining() { return remaining; },
+    collect() {
+      if (!remaining) {
+        if (goal.praise) ctx.speak(goal.praise);
+        return;
+      }
+      remaining--;
+      showGoal(!remaining);
+      pulse(pics.children[2 - remaining], 'pop-in');
+      if (remaining) {
+        ctx.speak(remaining === 2 ? 'One!' : 'Two!');
+      } else {
+        const r = goalButton.getBoundingClientRect();
+        ctx.confetti(r.left + r.width / 2, r.bottom, { count: 58 });
+        ctx.speak('You found all three!');
+      }
+    },
+  };
+}
+
 /** Score, combo, and a persistent half-speed switch for each game. */
-export function scoreBoard(stage, ctx, prefix) {
+export function scoreBoard(stage, ctx, prefix, goal) {
   injectJuiceStyles();
   stage.insertAdjacentHTML('beforeend', `
     <div class="juice-score">
@@ -154,6 +231,10 @@ export function scoreBoard(stage, ctx, prefix) {
       <span id="${prefix}-count" aria-label="Score">0</span>
     </div>
     <div class="juice-combo"><span></span><span class="meter"><i></i></span></div>
+    <button class="juice-goal" aria-pressed="false">
+      <span class="juice-goal-pics" aria-hidden="true"></span>
+      <span class="juice-goal-label"></span>
+    </button>
     <button class="juice-speed"><span aria-hidden="true">🐢</span> Slow</button>`);
   const count = stage.querySelector('.juice-score span');
   const chip = stage.querySelector('.juice-combo');
@@ -170,10 +251,12 @@ export function scoreBoard(stage, ctx, prefix) {
     ctx.audio.pop();
   };
 
+  const challenge = pictureGoal(stage, ctx, goal);
   const combo = new Combo();
   let score = 0;
   return {
     reduced,
+    get remaining() { return challenge.remaining; },
     get speed() { return slow ? 0.5 : 1; },
     tick(now) {
       if (combo.expire(now)) chip.classList.remove('is-on');
@@ -186,6 +269,7 @@ export function scoreBoard(stage, ctx, prefix) {
       score += gained;
       count.textContent = String(score);
       pulse(count, 'pop-in');
+      if (bonus) challenge.collect();
       if (Math.floor(score / 10) > Math.floor(before / 10)) ctx.award?.();
       chip.classList.toggle('is-on', mult > 1);
       label.textContent = `×${mult}`;
@@ -200,11 +284,11 @@ export function scoreBoard(stage, ctx, prefix) {
 }
 
 /** Float a set of targets. Each game supplies its own art and pop sound. */
-export function mountFloaters(root, ctx, { scene, prefix, makeTarget, sound }) {
+export function mountFloaters(root, ctx, { scene, prefix, goal, makeTarget, sound }) {
   root.innerHTML = scene;
   const stage = root.querySelector('.juice-stage');
   const layer = stage.querySelector('.juice-layer');
-  const board = scoreBoard(stage, ctx, prefix);
+  const board = scoreBoard(stage, ctx, prefix, goal);
   const targets = new Set();
   let width, height, columns, rows, speeds;
   let raf, lastTime, elapsed = 0;
@@ -212,16 +296,17 @@ export function mountFloaters(root, ctx, { scene, prefix, makeTarget, sound }) {
   function spawn(lane, y) {
     const el = document.createElement('button');
     el.className = 'juice-target';
-    const { color, bonus = 0, onPop } = makeTarget(el, ctx);
+    const art = makeTarget(el, ctx);
     const scale = Math.random();
     const size = Math.min(width / columns * .9, (height - 52) / rows * .75, 84 + scale * 54);
     el.style.width = `${size}px`;
     const t = {
-      el, size, lane, y, phase: Math.random() * Math.PI * 2,
+      el, art, size, lane, y, phase: Math.random() * Math.PI * 2,
       vy: speeds[lane],
     };
     function pop() {
       if (!targets.delete(t)) return;
+      const { color, bonus = 0, onPop } = t.art;
       const r = el.getBoundingClientRect();
       const mult = board.hit(layer, t.x + size / 2, t.y + r.height / 2, bonus);
       sound(ctx, 1.55 - scale * .65, bonus, mult);
@@ -279,6 +364,17 @@ export function mountFloaters(root, ctx, { scene, prefix, makeTarget, sound }) {
       if (t.y < -t.size * 1.7) {
         t.el.remove();
         targets.delete(t);
+      }
+    }
+    // Put each missing picture on a target within reach. Keep its motion intact.
+    if (board.remaining) {
+      const visible = [...targets].filter(t => t.y + t.size / 2 > 68 && t.y + t.size / 2 < height - 10);
+      let missing = board.remaining - visible.filter(t => t.art.bonus).length;
+      for (const t of visible) {
+        if (missing <= 0) break;
+        if (t.art.bonus) continue;
+        t.art = makeTarget(t.el, ctx, true);
+        missing--;
       }
     }
     elapsed += dt;

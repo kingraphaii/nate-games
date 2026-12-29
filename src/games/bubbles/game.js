@@ -56,8 +56,8 @@ const scene = `
     <div class="bubbles-layer juice-layer"></div>
   </div>`;
 
-function makeTarget(el, ctx) {
-  const bonus = Math.random() < .2;
+function makeTarget(el, ctx, guaranteed = false) {
+  const bonus = guaranteed || Math.random() < .2;
   const color = bonus ? '#ffe97b' : ctx.pick(COLORS);
   el.classList.add('bubble');
   el.setAttribute('aria-label', bonus ? 'Free the fish' : 'Pop the bubble');
@@ -92,6 +92,10 @@ export default {
   mount(root, ctx) {
     return mountFloaters(root, ctx, {
       scene, prefix: 'bub', makeTarget,
+      goal: {
+        prompt: 'Free three fish!',
+        icon: `<svg viewBox="12 15 76 76"><circle cx="50" cy="53" r="37" fill="#8eeaff"/>${fish}</svg>`,
+      },
       sound(ctx, pitch, bonus, mult) {
         ctx.audio.pop({ pitch: pitch * (1 + (mult - 1) * .12) });
       },

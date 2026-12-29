@@ -13,8 +13,10 @@ const errors = [];
 
 const { GAMES } = await import(new URL('../src/games/index.js', import.meta.url));
 const { THEMES } = await import(new URL('../src/themes/index.js', import.meta.url));
+const { CATALOG } = await import(new URL('../src/core/stickers.js', import.meta.url));
 
 const gameIds = new Set();
+const stickers = new Set();
 for (const game of GAMES) {
   if (gameIds.has(game.id)) errors.push(`duplicate game id "${game.id}"`);
   gameIds.add(game.id);
@@ -25,6 +27,17 @@ for (const game of GAMES) {
     errors.push(`missing cover for "${game.id}"`);
   }
   if (!game.blurb) errors.push(`game "${game.id}" is missing a blurb`);
+  if (game.id === 'stickers') continue;
+  const shelf = CATALOG[game.id];
+  if (!shelf?.items.length || shelf.title !== game.title) {
+    errors.push(`missing or incorrect sticker shelf for "${game.id}"`);
+    continue;
+  }
+  for (const item of shelf.items) {
+    if (!item.id.startsWith(game.id + ':')) errors.push(`incorrect sticker prefix "${item.id}"`);
+    if (stickers.has(item.id)) errors.push(`duplicate sticker id "${item.id}"`);
+    stickers.add(item.id);
+  }
 }
 
 const PALETTE_KEYS = ['bg1', 'bg2', 'primary', 'accent', 'surface', 'text', 'textMuted'];
@@ -45,4 +58,4 @@ if (errors.length > 0) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`smoke: OK — ${GAMES.length} games and ${THEMES.length} themes load cleanly`);
+console.log(`smoke: OK — ${GAMES.length - 1} games, ${stickers.size} stickers and ${THEMES.length} themes`);

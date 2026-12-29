@@ -14,22 +14,31 @@ server — and is hosted free on **GitHub Pages**.
   toddler learning to use an external mouse.
 - **Themes** offers nine choices. Select **Random theme** for a surprise.
   Rainbow Fun shows a meadow. The other themes use animated backgrounds.
-- The menu has **ten games** with illustrated buttons. Select **Surprise me!** for a random game. Open **Sticker Book** to see your collection.
+- The menu has **twelve games** with illustrated buttons. Select **Surprise me!** for a random game.
 
   | Game | What it teaches |
   |------|-----------------|
-  | 📖 **Sticker Book** | Every game awards stickers — collect them all, kept on this device |
+  | 📖 **Sticker Book** | Collect 96 stickers. Decorate **My meadow** with copies of your stickers. |
+  | 🏎️ **[Star Racers](https://kingraphaii.github.io/nate-games/#/play/racing)** | Pick a car and a track. Steer towards the stars to pass two other cars. |
   | 🐮 **Animal Friends** | Match one of 20 animal pictures or select Listen to practise animal names |
   | 🙈 **Peekaboo!** | Open the curtains to reveal a hidden friend — cause & effect, for the youngest |
   | 🫧 **Bubble Pop** | Pop bubbles and free the fish for bonus points |
   | 🎈 **Balloon Bash** | Burst balloons for points — aiming + the joy of a hot streak |
   | 🍉 **Fruit Slice** | Tap or swipe to slice fruit. Rainbow fruit gives extra points. |
+  | 🐾 **Memory Match** | Find two, three or six pairs of animals. Select **Peek** to see the cards for a moment. |
   | ✏️ **Trace Trails** | Tap the numbered dots in order or follow the path with the pointer |
   | 🔶 **Match It** | Find the matching colour & shape — shapes, colours, aiming |
   | 🔢 **Count With Me** | Tap each object to count to 5 or 10 |
   | 🔤 **Letter Sounds** | Find a letter, learn its phonics sound — alphabet + reading |
   | 🎶 **Music Party** | Build a band, play a song, or throw a dance party — music + cause-and-effect |
-- **Slow** halves the speed in Bubble Pop, Balloon Bash and Fruit Slice. Each game saves its own setting.
+- **Star Racers** drives the car forward. Tap a lane, drag across the road or use the left and right arrow keys.
+  Each star gives a short speed boost. Each track has twelve stars and a separate best score.
+  Use **Pause** or press `Escape` to stop the race. Select **Resume** to continue.
+- **Goal** starts a challenge in Bubble Pop, Balloon Bash or Fruit Slice.
+  Free three fish, pop three gold balloons or slice three rainbow fruits. Select **Again** to repeat the challenge.
+  **Slow** halves the speed. Each game saves its own speed setting.
+- **My meadow** holds up to 24 stickers. Select a sticker, then tap the meadow or use the arrow keys.
+  **Undo** and **Remove** only affect the meadow. The device saves the meadow and the sticker collection separately.
 - **Stars** show progress toward the next sticker in the four learning games.
   Animal Friends, Letter Sounds and Match It give a hint after two misses or eight seconds.
 - **Sound is synthesized** (Web Audio) or spoken (browser speech synthesis) — with
@@ -64,8 +73,10 @@ nate-games/
 ├── manifest.webmanifest    # PWA manifest (install to home screen)
 ├── sw.js                   # service worker: offline precache (bump CACHE to ship)
 ├── css/style.css           # global styles + theme variables + big-target UI
+├── css/racing.css          # Star Racers garage, controls and results
 ├── assets/                 # app icons (private/ is gitignored personal art)
 │   ├── games/              # WebP illustrations for the home screen
+│   ├── racing/             # cars, scenery and race markers
 │   ├── fonts/              # Local fonts and licences
 │   └── sounds/             # optional recorded clips + CREDITS/manifest (see its README)
 ├── src/
@@ -87,8 +98,8 @@ nate-games/
 │   │   ├── ocean.js  space.js  dino.js  farm.js
 │   └── games/              # one folder per game + index.js registry
 │       ├── index.js
-│       ├── stickers/  animals/  peekaboo/  bubbles/  balloons/
-│       ├── fruit/  trace/  match/  numbers/  letters/  music/
+│       ├── stickers/  racing/  animals/  peekaboo/  bubbles/  balloons/
+│       └── fruit/  memory/  trace/  match/  numbers/  letters/  music/
 ├── tools/                  # dev-only CI checks (registry smoke test, sw precache)
 ├── .github/workflows/      # GitHub Pages deploy + CI checks
 ├── CONTRIBUTING.md         # how to add new games and themes

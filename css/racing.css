@@ -1,0 +1,263 @@
+/* Star Racers. Layout follows the play area rather than the outer window. */
+.rally {
+  container-type: size;
+  position: relative;
+  height: 100%;
+  color: var(--ink);
+  background: #6ecbff;
+  font: 400 clamp(18px, 2.2vw, 28px)/1 var(--display);
+}
+.rally :is(img, svg) { pointer-events: none; }
+.rally button {
+  font: inherit;
+  color: inherit;
+  background: white;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 40px;
+  box-shadow: 0 5px #b5d5ed, 0 9px 9px #0d214358;
+  transition: transform .14s ease;
+}
+.rally button:focus-visible { outline-color: #ffdc43; }
+@media (hover: hover) {
+  .rally button:hover { transform: translateY(-3px) scale(1.04); }
+}
+.rally button:active { transform: translateY(3px) scale(.97); }
+.rally .r-go {
+  background: linear-gradient(#fff486, #ffcb1e);
+  box-shadow: 0 5px #ed9120, 0 10px 14px #0d21435c;
+  border: 4px solid white;
+}
+
+/* A starting grid at the edge of the chosen landscape. */
+.r-garage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-rows: 22% 39% 21% 18%;
+  background: var(--sky) center top / max(100%, 156cqh) 38% no-repeat,
+    linear-gradient(#8c98aa 36%, #5c6880 60%, #334566 100%);
+}
+.r-garage::before {
+  content: '';
+  position: absolute;
+  inset: 38% 0 auto;
+  height: 2%;
+  background: repeating-linear-gradient(to right, #ff394b 0 4%, white 4% 8%);
+  box-shadow: 0 3px #3b4a6677;
+}
+.rally h3, .r-prompt {
+  position: relative;
+  margin: 0;
+  font-weight: 400;
+  font-size: min(9cqw, 10cqh);
+  color: #fff;
+  text-align: center;
+  -webkit-text-stroke: .13em var(--ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 .07em var(--ink));
+}
+.r-cars, .r-tracks, .r-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(3cqw, 5cqh);
+}
+.r-cars { width: 100%; }
+.r-cars button {
+  position: relative;
+  background: none;
+  box-shadow: none;
+  width: min(26cqw, 41cqh);
+  isolation: isolate;
+}
+.r-cars button::before {
+  content: '';
+  position: absolute;
+  inset: 73% -4% -5%;
+  border: max(3px, .6cqh) solid #f2f8ffb0;
+  background: #aec8ec;
+  border-radius: 50%;
+  box-shadow: 0 .8cqh #43557a, 0 1.4cqh 1cqh #13264f7a;
+  z-index: -1;
+}
+.r-cars button[aria-pressed=true]::before {
+  background: #ffdb2c;
+  border-color: white;
+  box-shadow: 0 .8cqh #ed9822, 0 0 3cqh #ffec55;
+}
+.r-cars img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 590 / 416;
+  filter: drop-shadow(0 .9cqh .4cqh #0b193a7a);
+}
+.r-cars button[aria-pressed=true] img { transform: translateY(-1.6cqh) scale(1.05); }
+.r-cars button[aria-pressed=true]::after, .r-tracks button[aria-pressed=true]::after {
+  position: absolute;
+  content: '✓';
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  font: 900 clamp(15px, min(2.25cqw, 3cqh), 24px)/1 system-ui;
+  border-radius: 50%;
+  background: #0bb474;
+  color: white;
+  border: 3px solid white;
+  box-shadow: 0 3px #14615fa8;
+  right: 0;
+  bottom: 0;
+}
+.r-tracks { gap: min(2.4cqw, 3cqh); }
+.r-tracks button {
+  position: relative;
+  width: min(27cqw, 34cqh);
+  border-radius: min(3.4cqw, 3cqh);
+  font-size: min(3.65cqw, 3.2cqh);
+  padding: 4px 4px .24em;
+}
+.r-tracks button[aria-pressed=true] { background: #ffe054; box-shadow: 0 5px #e1981a, 0 8px 10px #152d5760; }
+.r-tracks button[aria-pressed=true]::after { top: -8px; right: -6px; font-size: .74em; }
+.r-tracks img {
+  display: block;
+  width: 100%;
+  height: 9cqh;
+  object-fit: cover;
+  border-radius: min(2.7cqw, 2.5cqh);
+  margin-bottom: .28em;
+}
+.r-garage .r-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .42em;
+  font-size: min(7cqw, 5cqh);
+  padding: 0 1.55em;
+  height: 10.4cqh;
+  margin-bottom: 1cqh;
+}
+.r-start img { width: 1.4em; height: 1.4em; }
+
+/* The track owns steering. The HUD never intercepts taps except on Pause. */
+.r-road { display: block; width: 100%; height: 100%; touch-action: none; }
+.r-hud {
+  pointer-events: none;
+  position: absolute;
+  top: clamp(8px, 3cqh, 24px);
+  inset-inline: 2%;
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+  font-size: clamp(18px, min(4cqw, 4.6cqh), 38px);
+}
+.r-score, .r-place, .r-hud button, .r-turn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  height: clamp(44px, 8.8cqh, 80px);
+  background: white;
+  box-shadow: 0 4px #10386a52;
+}
+.r-score { min-width: 3.5em; gap: .1em; }
+.r-score img { width: 1.45em; }
+.r-place { min-width: 2.55em; }
+.r-progress {
+  position: relative;
+  width: min(38%, 550px);
+  margin: auto;
+  height: clamp(16px, 3.2cqh, 30px);
+  background: #133d75cc;
+  border: 3px solid white;
+  box-shadow: 0 3px #17335d52;
+  border-radius: 99px;
+}
+.r-progress div { height: 100%; border-radius: inherit; background: linear-gradient(#fff696, #ffbf00); }
+.r-progress img { position: absolute; width: 1.3em; right: -.5em; bottom: -.2em; }
+.r-hud .r-pause {
+  pointer-events: auto;
+  aspect-ratio: 1;
+  gap: .14em;
+}
+.r-pause i { background: currentColor; width: .21em; height: .76em; border-radius: .1em; }
+.rally .r-turn {
+  position: absolute;
+  bottom: 3%;
+  width: clamp(58px, min(18cqw, 16cqh), 125px);
+  height: auto;
+  aspect-ratio: 1;
+  color: white;
+  background: linear-gradient(#51cfff, #1271eb);
+  border: clamp(3px, .7cqh, 6px) solid white;
+  box-shadow: 0 5px #174b9e, 0 8px 10px #13356a6b;
+}
+.r-turn svg { width: 64%; }
+.r-left { left: 4%; }
+.r-right { right: 4%; }
+.r-right svg { transform: scaleX(-1); }
+.r-prompt {
+  pointer-events: none;
+  position: absolute;
+  top: 17%;
+  width: 100%;
+  font-size: min(25cqw, 23cqh);
+  color: #ffe141;
+}
+
+/* Finish and pause share the same two actions. */
+.r-overlay {
+  position: absolute;
+  inset: 0;
+  background: #0b204c75;
+  display: grid;
+  place-items: center;
+}
+.r-result {
+  background: white;
+  padding: 3cqh 4cqw 5cqh;
+  border-radius: min(7cqw, 6cqh);
+  box-shadow: 0 7px #c3e4ff, 0 14px 24px #14204473;
+  display: grid;
+  justify-items: center;
+  gap: 3cqh;
+}
+.r-result > img { width: min(29cqw, 22cqh); }
+.r-result h3 { font-size: min(10cqw, 8cqh); color: #ffdc45; }
+.r-result-score { text-align: center; font-size: min(6.6cqw, 5cqh); }
+.r-result-score img { vertical-align: middle; width: 1.2em; }
+.r-result-score small { display: block; font: 600 .7em var(--font); margin-top: 1.2cqh; }
+.r-options button { padding: .5em .9em; font-size: clamp(16px, min(5cqw, 4.2cqh), 34px); }
+.r-options .r-change { background: #e1f5ff; }
+
+@container (aspect-ratio < 1) {
+  .r-garage {
+    grid-template-rows: 24% 34% 19% 23%;
+    background-size: auto 39%, 100% 100%;
+  }
+  .r-garage h3 { font-size: 11cqw; }
+  .r-cars button { width: 29cqw; }
+  .r-cars button[aria-pressed=true] img { transform: translateY(-3cqw) scale(1.08); }
+  .r-cars button[aria-pressed=true]::after { right: 32%; bottom: -20%; }
+  .r-garage .r-start { height: 2.3em; }
+  .r-tracks button { width: 29cqw; font-size: 4cqw; }
+  .r-tracks img { height: min(17cqw, 9cqh); }
+  .r-hud { top: 12px; }
+  .r-hud > :not(.r-progress) { height: min(14cqw, 7cqh); min-height: 44px; }
+  .r-progress { margin: auto 4cqw auto 1cqw; flex: 1; }
+}
+@container (height < 435px) {
+  .r-garage { grid-template-rows: 19% 37% 22% 22%; }
+  .r-tracks button { width: 28cqw; font-size: clamp(13px, 4cqh, 17px); }
+  .r-tracks img { height: 8cqh; }
+  .r-garage .r-start { min-height: 40px; font-size: 18px; margin-bottom: 3cqh; }
+  .r-result { grid-template-columns: auto auto; align-items: center; }
+  .r-result-score, .r-options { grid-column: 1 / -1; }
+  .r-result-score { font-size: 18px; }
+  .r-result h3 { font-size: 24px; }
+  .r-result > img { width: 48px; }
+}

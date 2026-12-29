@@ -12,20 +12,16 @@ Check items off as they ship, and add your own.
 
 ## ✅ Already built
 
-Games: Animal Friends · Peekaboo! · Bubble Pop · Balloon Bash · Fruit Slice ·
-Trace Trails · Match It · Count With Me · Letter Sounds · Music Party.
-Engine: theme system (5 presets + Surprise) · synthesized audio + speech ·
-animated background · confetti · combo/juice system · global mute ·
-`ctx.activatable` hover-dwell (rest-to-activate) · PWA (installable, offline) ·
-per-game settings store (`ctx.settings`) · shared quiz-round scaffold
-(`core/round.js`) · CI (syntax, registry smoke test, sw precache check).
+The [game list](README.md#what-it-does) describes all twelve games, nine themes and the Sticker Book.
+Children can race on three tracks, complete picture goals and decorate a meadow with stickers.
+The app saves progress on the device and supports offline play.
 
 ---
 
 ## 🎮 New game ideas
 
 - [ ] 🟢 **Shapes & Sorting** — drag shapes into matching holes (shape-sorter toy). Teaches shapes + drag control.
-- [ ] 🟢 **Memory Match** — flip cards to find pairs (animals, fruits). Teaches memory + concentration. Start with 4–6 cards.
+- [x] 🟢 **Memory Match** offers two, three or six pairs of animal cards and a Peek button.
 - [ ] 🟢 **Colors** — "Tap the red one!" across a tray of colored blobs. Pure color naming (split out from Match It).
 - [ ] 🟡 **Big & Small / Opposites** — tap the big one vs the small one; hot/cold, up/down. Early comparison concepts.
 - [ ] 🟡 **Dot-to-Dot** — click numbered dots in order to reveal a picture. Combines counting + the mouse path.
@@ -38,7 +34,7 @@ per-game settings store (`ctx.settings`) · shared quiz-round scaffold
 
 ## 🔧 Tweaks to existing games
 
-- [ ] 🟢 **Count With Me — bigger range.** Add an easy/hard toggle: 1–5 (now) vs **1–10**. The grid + notes already scale; just raise `MAX_COUNT` behind a difficulty setting.
+- [x] 🟢 **Count With Me** supports numbers from 1 to 5 or 1 to 10.
 - [ ] 🟢 **Letter Sounds — letter subsets.** Optional "just the letters in my name" or "A–F first" mode so a new learner isn't shown all 26 at once. Could also add a lowercase mode (a/A).
 - [ ] 🟢 **Match It — more shapes/colors,** and a "shape only" or "color only" mode to isolate one concept.
 - [x] 🟢 **Animal Friends — more animals** (20 now) with an optional real-animal-sound pack. ✅ shipped (cast grown; `assets/sounds/animals/` + synth fallback)
@@ -100,6 +96,5 @@ per-game settings store (`ctx.settings`) · shared quiz-round scaffold
 
 ### Picking what's next
 
-Good high-value, low-effort starters: **Memory Match**, **Shapes & Sorting**,
-**Count With Me 1–10 toggle**, and a couple of **new themes**. Bigger wins for
-real-world use: **PWA/offline** and a **parent settings panel**.
+**Shapes & Sorting** gives children practice with drag controls.
+**Big & Small** introduces size comparisons.
