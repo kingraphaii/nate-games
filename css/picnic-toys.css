@@ -1,0 +1,107 @@
+.picnic .picnic-toy {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  left: 11%;
+  top: 46%;
+  translate: -50% -50%;
+  font-size: clamp(60px, min(18cqw, 23cqh), 214px);
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: transparent;
+  overflow: visible;
+  pointer-events: auto;
+}
+.picnic[data-phase=play] .picnic-toy { display: block; }
+@container (aspect-ratio < 1) {
+  .picnic .picnic-toy { font-size: min(23cqw, 20cqh); left: 13%; }
+}
+@container (height < 440px) {
+  .picnic .picnic-toy { top: 54%; }
+}
+.picnic-toy::before {
+  content: '';
+  position: absolute;
+  inset: 87% 8% -5%;
+  background: radial-gradient(ellipse closest-side, #22264a73, transparent);
+}
+.picnic-toy svg {
+  pointer-events: none;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.picnic-toy > svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 .028em .024em #24143c61);
+  animation: toy-float 1.7s ease-in-out infinite alternate;
+}
+.picnic-toy:focus-visible { outline: .035em solid white; outline-offset: .03em; }
+.picnic-toy .toy-wings { transform-origin: 80px 80px; animation: toy-flap .48s ease-in-out infinite alternate; }
+.picnic-toy .toy-wheel { transform-origin: 80px 69px; animation: toy-spin 12s linear infinite; }
+.picnic-toy .toy-arm { transform-origin: 109px 107px; }
+.picnic-toy .toy-spout { transform-origin: 82px 43px; }
+.picnic-toy .toy-flame { transform-origin: 80px 115px; animation: toy-burn .18s ease-in infinite alternate; }
+.picnic-toy.toy-active > svg { animation: toy-hop .63s ease-in-out; }
+.picnic-toy.toy-active .toy-wings { animation-duration: .13s; }
+.picnic-toy.toy-active .toy-wheel { animation: toy-spin .7s ease-out 2; }
+.picnic-toy.toy-active .toy-arm { animation: toy-throw .55s ease-in-out 2; }
+.picnic-toy.toy-active .toy-spout { animation: toy-spray .7s ease-out; }
+.picnic-toy.toy-active[data-toy=stars] > svg { animation: toy-launch 1.35s ease-in-out; }
+.picnic-toy .toy-particles { pointer-events: none; }
+.picnic-toy .toy-particles svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: var(--size);
+  filter: drop-shadow(0 .02em .018em #20345f66);
+  animation: toy-rise 1.1s ease-out var(--delay) both;
+}
+.picnic-toy[data-toy=valley] .toy-particles svg { animation-name: toy-bloom; transform-origin: bottom; }
+.picnic-toy:is([data-toy=beach], [data-toy=snow]) .toy-particles svg { animation-name: toy-toss; }
+.picnic-toy[data-toy=snow] { --hand: .39em; }
+@keyframes toy-float {
+  from { transform: translateY(2%) rotate(-5deg); }
+  to { transform: translateY(-5%) rotate(5deg); }
+}
+@keyframes toy-flap { to { transform: scaleX(.8); } }
+@keyframes toy-spin { to { transform: rotate(360deg); } }
+@keyframes toy-burn { to { transform: scaleY(.66); } }
+@keyframes toy-hop {
+  25% { transform: translateY(-9%) rotate(12deg) scale(1.15); }
+  62% { transform: translateY(2%) rotate(-5deg) scale(.94); }
+}
+@keyframes toy-launch {
+  15% { transform: translate(-4%, 9%) scale(.9); }
+  45% { transform: translate(31%, -63%) scale(1.14); }
+}
+@keyframes toy-throw { 40% { transform: rotate(49deg); } }
+@keyframes toy-spray { 40% { transform: scale(1.64, 2.9); } }
+@keyframes toy-rise {
+  from { transform: translate(.12em, -.19em) scale(.1); }
+  80% { opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) scale(1.1); opacity: 0; }
+}
+@keyframes toy-bloom {
+  from { transform: translate(var(--x), var(--y)) scale(0) rotate(-40deg); }
+  30% { transform: translate(var(--x), var(--y)) scale(1.14) rotate(7deg); }
+  45%, 75% { transform: translate(var(--x), var(--y)); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) scale(.4); opacity: 0; }
+}
+@keyframes toy-toss {
+  from { transform: translate(var(--hand, 0), -.3em) scale(.2); }
+  37% { transform: translate(calc(.5 * (var(--x) + var(--hand, 0em))), var(--y)); animation-timing-function: ease-in; }
+  78% { opacity: 1; }
+  to { transform: translate(var(--x), .75em) rotate(45deg); opacity: 0; }
+}
+.picnic-toy.toy-calm :is(svg, g, path) { animation: none !important; }
+.picnic-toy.toy-calm .toy-particles svg { transform: translate(var(--x), var(--y)); }
+@media (prefers-reduced-motion: reduce) {
+  .picnic .picnic-toy :is(svg, g, path) { animation: none !important; }
+  .picnic .picnic-toy .toy-particles svg { transform: translate(var(--x), var(--y)); }
+}
