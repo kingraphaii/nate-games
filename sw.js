@@ -12,7 +12,7 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v12';
+const CACHE = 'little-games-v13';
 
 const ASSETS = [
   './',
@@ -21,6 +21,7 @@ const ASSETS = [
   'css/style.css',
   'css/racing.css',
   'css/picnic.css',
+  'css/picnic-toys.css',
   'assets/icon-192.png',
   'assets/icon-512.png',
   'assets/maskable-512.png',
@@ -48,9 +49,19 @@ const ASSETS = [
   'assets/games/racing.webp',
   'assets/games/picnic.webp',
   'assets/picnic/valley.webp',
+  'assets/picnic/beach.webp',
+  'assets/picnic/snow.webp',
+  'assets/picnic/candy.webp',
+  'assets/picnic/stars.webp',
   'assets/picnic/0.webp',
   'assets/picnic/1.webp',
   'assets/picnic/2.webp',
+  'assets/picnic/3.webp',
+  'assets/picnic/4.webp',
+  'assets/picnic/5.webp',
+  'assets/picnic/6.webp',
+  'assets/picnic/7.webp',
+  'assets/picnic/8.webp',
   // Cars, scenery and rewards
   'assets/racing/shark-front.webp',
   'assets/racing/shark.webp',
@@ -137,6 +148,10 @@ const ASSETS = [
   'src/games/peekaboo/game.js',
   'src/games/picnic/game.js',
   'src/games/picnic/dinos.js',
+  'src/games/picnic/picnic.js',
+  'src/games/picnic/art.js',
+  'src/games/picnic/book.js',
+  'src/games/picnic/toys.js',
   'src/games/stickers/game.js',
   'src/games/trace/game.js',
 ];

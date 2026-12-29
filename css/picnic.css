@@ -1,9 +1,20 @@
+.play:has(.picnic) .play-bar {
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+.play:has(.picnic) #back-btn { pointer-events: auto; }
+.play-area:has(.picnic) { margin: 0; border-radius: 0; }
+
 .picnic {
   position: absolute;
   inset: 0;
   isolation: isolate;
   container-type: size;
-  background: #90dffe url(../assets/picnic/valley.webp) center / 100% 100% no-repeat;
+  --roof: calc(var(--top) + var(--button) + 2dvh);
+  --primary: #00ba8d;
+  background: #90dffe var(--landscape) center / 100% 100% no-repeat;
   overflow: clip;
   font: 400 24px/1 var(--display);
   color: #193768;
@@ -13,7 +24,7 @@
 .picnic button { font: inherit; border: none; padding: 0; cursor: pointer; }
 .picnic-meter {
   position: absolute;
-  top: 4%;
+  top: var(--roof);
   left: 50%;
   translate: -50%;
   display: flex;
@@ -24,9 +35,9 @@
   border-radius: 2em;
   box-shadow: 0 .1em #e99432, 0 .22em .23em #1b365a48;
   padding: .12em 1.12em .12em .14em;
-  font-size: clamp(26px, min(10cqw, 7.6cqh), 74px);
+  font-size: clamp(24px, min(7.7cqw, 6.7cqh), 74px);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 .picnic-meter span {
   width: 1em;
@@ -54,7 +65,7 @@
   left: 50%;
   bottom: 6%;
   translate: -50%;
-  width: min(53cqw, 41cqh);
+  width: min(57cqw, 42cqh);
   aspect-ratio: 1.1;
   pointer-events: none;
 }
@@ -67,11 +78,12 @@
 .picnic-dino :is(canvas, img) { position: absolute; width: 100%; height: 100%; }
 .picnic-dino:has(canvas) img { display: none; }
 .picnic .picnic-fruit {
+  z-index: 2;
   position: absolute;
   top: 0;
   left: 0;
   background: transparent;
-  width: clamp(54px, min(21cqw, 15cqh), 144px);
+  width: clamp(54px, min(19cqw, 13cqh), 144px);
   aspect-ratio: 1;
   border-radius: 50%;
   will-change: transform;
@@ -97,6 +109,7 @@
 .picnic-fruit:is(:hover, :focus-visible) svg { scale: 1.18; }
 
 .picnic-hatch {
+  z-index: 4;
   position: absolute;
   inset: 0;
   display: grid;
@@ -131,17 +144,17 @@
 .picnic[data-phase=friend] .picnic-shell svg:first-child { animation: picnic-open .62s ease-out forwards; }
 .picnic[data-phase=friend] .picnic-shell svg:last-child { animation: picnic-drop .57s ease-in forwards; }
 .picnic[data-phase=friend] .picnic-dino {
-  z-index: 1;
+  z-index: 5;
   left: 50% !important;
   bottom: 23%;
-  width: min(78cqw, 61cqh);
+  width: min(67cqw, 49cqh);
   animation: picnic-pop .57s ease-out;
 }
 .picnic-hatch h3 {
   position: absolute;
-  top: 5%;
+  top: var(--roof);
   margin: 0;
-  font: 400 min(9cqw, 10cqh)/1.2 var(--display);
+  font: 400 min(8cqw, 8cqh)/1.2 var(--display);
   color: white;
   paint-order: stroke fill;
   -webkit-text-stroke: .15em #143e74;
@@ -151,7 +164,10 @@
   position: absolute;
   bottom: 6%;
   font-size: clamp(19px, min(8cqw, 6cqh), 55px);
-  padding: .39em 1.13em;
+  display: flex;
+  align-items: center;
+  gap: .38em;
+  padding: .16em .5em .16em .17em;
   color: #16386c;
   background: linear-gradient(#fff99b, #ffcb22);
   border: .1em solid white;
@@ -160,6 +176,8 @@
   box-shadow: 0 .14em #f1941b, 0 .3em .4em #0f305e6b;
   --primary: #02b67c;
 }
+.picnic-again img { width: 1.9em; height: 1.4em; object-fit: cover; border-radius: .75em; border: .07em solid white; }
+.picnic-again svg:not([style]) { width: .77em; }
 .picnic-again:hover { scale: 1.06; }
 @keyframes picnic-pop { from { scale: .3; } 65% { scale: 1.13; } }
 @keyframes picnic-glint { from { scale: .4; opacity: .6; } to { scale: 1.1; } }
@@ -168,9 +186,9 @@
 @keyframes picnic-open { to { translate: -69% -99%; rotate: -60deg; opacity: 0; } }
 @keyframes picnic-drop { to { translate: 46% 85%; rotate: 42deg; opacity: 0; } }
 @keyframes picnic-rays { to { rotate: 360deg; } }
-@container (aspect-ratio < 1) {
-  .picnic[data-phase=friend] .picnic-dino { bottom: 50%; translate: -50% 50%; }
-  .picnic-hatch h3 { top: 15%; }
+@container (aspect-ratio < .74) {
+  .picnic[data-phase=friend] .picnic-dino { width: min(67cqw, 45cqh); bottom: 47%; translate: -50% 50%; }
+  .picnic-hatch h3 { top: max(var(--roof), 16%); }
   .picnic .picnic-again { bottom: 13%; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -181,7 +199,8 @@ body:has(.picnic) .sticker-unlock {
   align-items: flex-start;
   justify-content: flex-end;
   background: transparent;
-  padding: 8px;
+  padding: var(--top) 8px 8px;
+  padding-top: calc(var(--top) + var(--button) + 6px);
 }
 body:has(.picnic) .sticker-unlock-card { flex-direction: row; padding: 8px; border-radius: 22px; }
 body:has(.picnic) .sticker-unlock-title { display: none; }
@@ -193,7 +212,7 @@ body:has(.picnic) .sticker-unlock-name { font-size: 1rem; }
     content: '';
     position: absolute;
     inset: 0 48% 0 0;
-    background: url(../assets/picnic/valley.webp) left 8% top / min(145cqh, 260cqw) 100% no-repeat;
+    background: var(--landscape) left 8% top / min(145cqh, 260cqw) 100% no-repeat;
     mask-image: linear-gradient(to right, black 82%, transparent);
     z-index: -1;
   }
@@ -202,4 +221,245 @@ body:has(.picnic) .sticker-unlock-name { font-size: 1rem; }
     background-position: right 8% top;
     mask-image: linear-gradient(to left, black 82%, transparent);
   }
+}
+
+/* Picture controls live above the fruit. The child can keep both hands free
+   of the keyboard, even when they want to revisit a particular dinosaur. */
+.picnic:not([data-phase=play]) :is(.picnic-open, .picnic-fruit) { visibility: hidden; }
+.picnic .picnic-open, .picnic .picnic-close {
+  position: absolute;
+  top: var(--roof);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  height: clamp(52px, min(14cqw, 9.5cqh), 96px);
+  color: #10396f;
+  background: linear-gradient(#fffeff, #d7f2ff);
+  padding: 0;
+  border: 3px solid white;
+  border-radius: 99px;
+  box-shadow: 0 4px #459fde, 0 8px 12px #0c376c54;
+  font-size: clamp(15px, min(3cqw, 3.5cqh), 36px);
+  transition: transform .16s;
+}
+.picnic :is(.picnic-open, .picnic-close, .picnic-list button, .picnic-again):active { transform: scale(.95); }
+.picnic-friends { left: max(var(--side), env(safe-area-inset-left)); }
+.picnic-worlds { right: max(var(--side), env(safe-area-inset-right)); }
+.picnic-open img {
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 50%;
+  background: linear-gradient(#87ecff, #ddfeff 67%, #9fe439 68%);
+}
+.picnic-globe { height: 100%; aspect-ratio: 1; }
+.picnic-open span { padding: 0 .54em 0 .22em; line-height: 1; }
+.picnic-open small { display: block; font-size: .64em; margin-top: .12em; color: #296ebc; }
+.picnic button:focus-visible { outline-color: #ffe458; }
+.picnic-book {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: auto 1fr;
+  padding: var(--roof) 3% max(4cqh, env(safe-area-inset-bottom));
+  background: linear-gradient(#0f437787, #1b246bab);
+  backdrop-filter: blur(6px);
+}
+.picnic-book h3 {
+  margin: 0;
+  font-size: min(8cqw, 8cqh);
+  font-weight: 400;
+  line-height: 1.12;
+  color: #ffee79;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .15em #133975;
+  text-shadow: 0 .09em #133975;
+}
+.picnic .picnic-close {
+  right: max(var(--side), env(safe-area-inset-right));
+  height: clamp(44px, 8cqh, 78px);
+  aspect-ratio: 1;
+  background: linear-gradient(#ff9478, #ed2755);
+  box-shadow: 0 4px #bf235c, 0 8px 16px #051a4f52;
+}
+.picnic-close svg:not([style]) { width: 100%; }
+.picnic-list {
+  --space: min(2.1cqw, 3cqh);
+  --card: min(16cqw, 33cqh, 300px);
+  display: flex;
+  width: min(100%, calc(5 * var(--card) + 4 * var(--space) + 2px));
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: calc(var(--space) + 4px) var(--space);
+}
+.picnic-list button {
+  position: relative;
+  flex: 0 0 var(--card);
+  aspect-ratio: 1.02;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  background: linear-gradient(#fff,#e0f7ff);
+  border: clamp(3px, .6cqh, 7px) solid white;
+  border-radius: min(3cqw, 4cqh);
+  box-shadow: 0 5px #71b6f6, 0 10px 18px #081b5050;
+  font-size: calc(.119 * var(--card));
+  color: #10396f;
+  transition: transform .15s;
+}
+.picnic-list button[aria-pressed=true] {
+  background: linear-gradient(#fffcc7, #ffd621);
+  border-color: #ffdf4b;
+  box-shadow: 0 0 0 3px white, 0 6px #ff8d1c, 0 10px 22px #fff5669c;
+}
+.picnic-list button[aria-disabled=true] { background: linear-gradient(#dff7ff, #a5dff4); }
+.picnic-list button[aria-disabled=true] span { font-size: 1.25em; color: #125ba6; }
+.picnic-list button > :is(img,svg:first-child) {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 .1em .1em #1a428a36);
+}
+.picnic-list button span { padding: .24em 0 .32em; }
+.picnic-list .picnic-check, .picnic-list button span + svg:not([style]) {
+  width: 25%;
+  position: absolute;
+  top: -7%;
+  right: -6%;
+  filter: drop-shadow(0 3px 2px #19437b66);
+}
+.picnic-list [data-place] span + svg:not(.picnic-check) { left: -6%; }
+.picnic-list [data-place] {
+  aspect-ratio: .98;
+  font-size: calc(.133 * var(--card));
+}
+.picnic-land {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: min(2.5cqw, 3.6cqh) min(2.5cqw, 3.6cqh) 0 0;
+}
+.picnic-land img { width: 100%; height: 100%; }
+.picnic-land svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  height: 75%;
+  max-width: 80%;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 .1em .07em #24143c66);
+}
+@media (hover: hover) {
+  .picnic :is(.picnic-open, .picnic-close, .picnic-list button):hover { transform: translateY(-3px) scale(1.055); }
+}
+@container (aspect-ratio < 1.24) {
+  .picnic-list { --card: min(27cqw, 21cqh); }
+  .picnic-book[data-page=worlds] .picnic-list { --card: min(29cqw, 28cqh); }
+}
+@container (aspect-ratio < .85) {
+  .picnic-book[data-page=worlds] .picnic-list { --card: min(41cqw, 23cqh); }
+  .picnic-book[data-page=worlds] [data-place] { aspect-ratio: 1.19; }
+  .picnic-list { --card: min(29cqw, 22cqh); }
+}
+@container (width < 630px) or (aspect-ratio < 1) {
+  .picnic-open span { display: none; }
+}
+@container (width < 630px) {
+  .picnic-book h3 { line-height: 44px; }
+}
+@container (height < 440px) {
+  .picnic-list { --card: min(16cqw, 26cqh); }
+  .picnic-book[data-page=worlds] .picnic-list { --card: min(16cqw, 40cqh); }
+  .picnic-list button { font-size: max(10px, calc(.115 * var(--card))); }
+  .picnic-hatch h3 { font-size: 7.5cqh; }
+  .picnic[data-phase=friend] .picnic-dino { width: 40cqh; bottom: 24%; }
+  .picnic .picnic-again { font-size: max(18px, 6cqh); bottom: 4%; }
+}
+
+/* The welcome party and the five-world crown. */
+.picnic-pals { position: absolute; inset: 0; pointer-events: none; }
+.picnic-pals img {
+  position: absolute;
+  bottom: 16%;
+  width: min(20cqw, 28cqh);
+  filter: drop-shadow(0 .25em .12em #212a7340);
+  animation: picnic-pop .4s var(--delay) both;
+}
+.picnic-pals img:nth-child(1) { left: 12%; }
+.picnic-pals img:nth-child(2) { right: 12%; }
+.picnic-pals img:nth-child(n+3) { width: min(15cqw, 20cqh); bottom: 11%; }
+.picnic-pals img:nth-child(3) { left: 1%; }
+.picnic-pals img:nth-child(4) { right: 1%; }
+.picnic-crown {
+  position: absolute;
+  width: 30%;
+  left: 42%;
+  top: -16%;
+  filter: drop-shadow(0 3px 3px #562e6655);
+  rotate: 10deg;
+}
+.picnic[data-phase=friend] .picnic-crown { top: -10%; }
+@container (aspect-ratio < .74) {
+  .picnic-pals img { bottom: 28%; }
+  .picnic-pals img:nth-child(n+3) { bottom: 24%; }
+}
+
+/* Floating pollen, foam, snow, sugar sprinkles and stars. */
+.picnic-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.picnic-sky i {
+  position: absolute;
+  width: clamp(6px, 1.1cqw, 18px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff9bf;
+  box-shadow: 0 0 .4em #fffec2;
+  scale: var(--scale);
+  animation: picnic-float var(--time) var(--delay) ease-in-out infinite;
+}
+[data-world=beach] .picnic-sky i {
+  width: clamp(14px, 2.7cqw, 42px);
+  border: .09em solid #ffffffb3;
+  background: radial-gradient(circle at 27% 23%, #fff 5%, #ffffff15 14%, transparent 55%, #83efff80);
+}
+[data-world=snow] .picnic-sky i { background: white; animation-direction: reverse; }
+[data-world=candy] .picnic-sky i { background: #ff6977; aspect-ratio: .45; rotate: 40deg; }
+[data-world=candy] .picnic-sky i:nth-child(even) { background: #62e1fd; rotate: -50deg; }
+[data-world=stars] .picnic-sky i {
+  background: #fffdb0;
+  clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 36%);
+  animation: picnic-twinkle 2s var(--delay) ease-in-out infinite alternate;
+}
+@keyframes picnic-twinkle { from { opacity: .24; } to { transform: scale(1.6); } }
+@keyframes picnic-float {
+  from { transform: translateY(20cqh); opacity: 0; }
+  35%, 72% { opacity: .65; }
+  to { transform: translate(4cqw, -22cqh); opacity: 0; }
+}
+.picnic-party :is(canvas,img) {
+  filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 16px #ffe837);
+  transform-origin: 50% 95%;
+  animation: picnic-dance .63s ease-in-out infinite alternate;
+}
+@keyframes picnic-dance {
+  0% { transform: rotate(-6deg); }
+  50% { transform: translateY(-12%); }
+  100% { transform: rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picnic .picnic-sky i, .picnic-party :is(canvas,img), .picnic-pals img { animation: none; }
+  .picnic-sky i { opacity: .45; }
 }

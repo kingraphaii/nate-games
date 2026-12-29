@@ -20,7 +20,7 @@ server — and is hosted free on **GitHub Pages**.
   |------|-----------------|
   | 📖 **Sticker Book** | Collect 104 stickers. Decorate **My meadow** with copies of your stickers. |
   | 🏎️ **[Star Racers](https://kingraphaii.github.io/nate-games/#/play/racing)** | Pick a car and a track. Click to jump, turn and use turbo speed. |
-  | 🦕 **[Dino Picnic](https://kingraphaii.github.io/nate-games/#/play/picnic)** | Move the mouse to catch fruit. Catch five pieces of fruit to hatch a dinosaur. |
+  | 🦕 **[Dino Picnic](https://kingraphaii.github.io/nate-games/#/play/picnic)** | Catch fruit and hatch dinosaurs. Collect nine dinosaurs across five worlds. |
   | 🐮 **Animal Friends** | Match one of 20 animal pictures or select Listen to practise animal names |
   | 🙈 **Peekaboo!** | Open the curtains to reveal a hidden friend — cause & effect, for the youngest |
   | 🫧 **Bubble Pop** | Pop bubbles and free the fish for bonus points |
@@ -32,9 +32,12 @@ server — and is hosted free on **GitHub Pages**.
   | 🔢 **Count With Me** | Tap each object to count to 5 or 10 |
   | 🔤 **Letter Sounds** | Find a letter, learn its phonics sound — alphabet + reading |
   | 🎶 **Music Party** | Build a band, play a song, or throw a dance party — music + cause-and-effect |
-- **Dino Picnic** starts with a baby dinosaur. Move the mouse left or right. The dinosaur follows without a click.
-  You can also tap the fruit or use the arrow keys. Missed fruit falls again.
-  The game saves the fruit and the dinosaur on this device. Rest the pointer on **Play again!** to start another picnic.
+- **Dino Picnic** starts with a baby dinosaur. Move the mouse left or right to catch fruit.
+  You can also move the pointer over the fruit, tap the fruit or use the arrow keys. Missed fruit falls again.
+  Move the pointer over the toy to draw fruit towards the dinosaur for three seconds.
+  Catch five pieces of fruit to hatch a dinosaur. Rest the pointer on **Play again!** to visit the next world.
+  Rest the pointer on **Dinos** or **Worlds** to choose from pictures. You can also click each picture.
+  Complete a picnic in each world to earn a crown. The game saves progress on this device.
 - **Star Racers** steers the car towards the stars. The race stops three times.
   Click the yellow button to jump, turn or use turbo speed. The button stays in the same place.
   Both other cars wait. There is no time limit.
@@ -90,10 +93,11 @@ nate-games/
 ├── sw.js                   # service worker: offline precache (bump CACHE to ship)
 ├── css/style.css           # global styles + theme variables + big-target UI
 ├── css/picnic.css          # Dino Picnic play area and controls
+├── css/picnic-toys.css     # Dino Picnic toys and effects
 ├── css/racing.css          # Star Racers garage, controls and results
 ├── assets/                 # app icons (private/ is gitignored personal art)
 │   ├── games/              # WebP illustrations for the home screen
-│   ├── picnic/             # dinosaur pictures and valley
+│   ├── picnic/             # dinosaur pictures and five worlds
 │   ├── racing/             # cars, scenery and race markers
 │   ├── fonts/              # Local fonts and licences
 │   └── sounds/             # optional recorded clips + CREDITS/manifest (see its README)
