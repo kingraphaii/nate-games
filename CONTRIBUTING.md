@@ -61,12 +61,13 @@ import dino from './dino/game.js';
 export const GAMES = [animals, bubbles, match, dino].map(assertValidGame);
 ```
 
-2. Add the module and cover to the `ASSETS` list in `sw.js` (so it works offline).
-3. Bump the `CACHE` constant in `sw.js` (e.g. `little-games-v2` → `little-games-v3`)
-   so installed apps pick up the change.
+2. Add a sticker set to `CATALOG` in `src/core/stickers.js`. Use the game ID and title.
+   Give each sticker a unique ID such as `dino:footprint`. Call `ctx.award()` when the child completes a goal.
+3. Add the module, cover and other game files to the `ASSETS` list in `sw.js`.
+4. Increase the version in `CACHE` in `sw.js` so the app can refresh the offline files.
 
-CI enforces steps 2 and 3 — a missing `ASSETS` entry or a forgotten bump fails
-the build. The game appears on the home screen automatically. Refresh the page.
+CI checks the sticker sets, the offline file list and the cache version.
+Refresh the page to see the game on the home screen.
 
 > 💡 The best starting point is to **copy `src/games/animals/game.js`** — it's the
 > reference implementation and shows the round-based pattern, scoped CSS injection,
@@ -163,7 +164,7 @@ python3 -m http.server 8000   # → http://localhost:8000
 Run the same checks CI runs (plain node, no install):
 
 ```bash
-node --test tools/pointer.test.mjs
+node --test tools/*.test.mjs
 node tools/smoke.mjs      # registries load, ids unique, palettes complete
 node tools/check-sw.mjs   # sw.js ASSETS complete + CACHE bumped (checks commits)
 ```

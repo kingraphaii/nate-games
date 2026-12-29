@@ -25,6 +25,32 @@ export const EVERY = 3; // awards per unlock
  * license-free, and instantly readable for little eyes.
  */
 export const CATALOG = {
+  racing: {
+    title: 'Star Racers', emoji: '🏎️', set: 'racing',
+    items: [
+      { id: 'racing:flag', emoji: '🏁', name: 'Finish Flag' },
+      { id: 'racing:wheel', emoji: '🛞', name: 'Wheel' },
+      { id: 'racing:medal', emoji: '🏅', name: 'Medal' },
+      { id: 'racing:light', emoji: '🚦', name: 'Traffic Light' },
+      { id: 'racing:bolt', emoji: '⚡', name: 'Lightning' },
+      { id: 'racing:car', emoji: '🏎️', name: 'Racing Car' },
+      { id: 'racing:star', emoji: '🌟', name: 'Shining Star' },
+      { id: 'racing:cup', emoji: '🏆', name: 'Trophy' },
+    ],
+  },
+  memory: {
+    title: 'Memory Match', emoji: '🐯', set: 'memory',
+    items: [
+      { id: 'memory:tiger', emoji: '🐯', name: 'Tiger' },
+      { id: 'memory:prints', emoji: '🐾', name: 'Paw Prints' },
+      { id: 'memory:fox', emoji: '🦊', name: 'Fox' },
+      { id: 'memory:panda', emoji: '🐼', name: 'Panda' },
+      { id: 'memory:rabbit', emoji: '🐰', name: 'Rabbit' },
+      { id: 'memory:koala', emoji: '🐨', name: 'Koala' },
+      { id: 'memory:bear', emoji: '🐻', name: 'Bear' },
+      { id: 'memory:lion', emoji: '🦁', name: 'Lion' },
+    ],
+  },
   animals: {
     title: 'Animal Friends', emoji: '🐮', set: 'animal',
     items: [

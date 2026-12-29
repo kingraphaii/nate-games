@@ -1,0 +1,241 @@
+import { advance, createRace, FINISH, place, STAR_COUNT, steer } from './race.js';
+import { art, CARS, makeTrack, TRACKS } from './track.js';
+
+const image = name => `<img src="${art(name)}" alt="">`;
+const arrow = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24h34M22 9 7 24l15 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLACES = ['1st', '2nd', '3rd'];
+
+export default {
+  id: 'racing',
+  title: 'Star Racers',
+  emoji: '🏎️',
+  blurb: 'Steer towards the stars to speed up!',
+  tags: ['racing', 'mouse', 'keyboard'],
+
+  mount(root, ctx) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const saved = ctx.settings.get('car');
+    let color = CARS.includes(saved) ? saved : CARS[0];
+    const savedTrack = ctx.settings.get('track');
+    let course = TRACKS.find(t => t.id === savedTrack) || TRACKS[0];
+    let frame, last, race, track, countdown, phase;
+    const $ = selector => root.querySelector(selector);
+    root.innerHTML = `
+      <div class="rally">
+        <div class="r-garage">
+          <h3>Pick your car!</h3>
+          <div class="r-cars" role="group" aria-label="Car">
+            ${CARS.map(c => `<button data-car="${c}" aria-label="${c} car">${image(c + '-front')}</button>`).join('')}
+          </div>
+          <div class="r-tracks" role="group" aria-label="Track">
+            ${TRACKS.map(t => `<button data-track="${t.id}">${image(t.id)}<span>${t.title}</span></button>`).join('')}
+          </div>
+          <button class="r-go r-start">${image('flag')} Race!</button>
+        </div>
+        <canvas class="r-road" aria-label="Tap a lane or use the arrow keys to collect stars"></canvas>
+        <div class="r-hud">
+          <div class="r-score">${image('star')}<span></span></div>
+          <div class="r-progress" role="progressbar" aria-label="Race distance" aria-valuemin="0" aria-valuemax="100">
+            <div></div>${image('flag')}
+          </div>
+          <span class="r-place"></span>
+          <button class="r-pause" aria-label="Pause"><i></i><i></i></button>
+        </div>
+        <button class="r-left r-turn" aria-label="Steer left">${arrow}</button>
+        <button class="r-right r-turn" aria-label="Steer right">${arrow}</button>
+        <div class="r-prompt" role="status"></div>
+        <div class="r-overlay">
+          <div class="r-result">
+            ${image('cup')}
+            <h3></h3>
+            <div class="r-result-score"></div>
+            <div class="r-options">
+              <button class="r-change">Garage</button>
+              <button class="r-go r-again"></button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const canvas = $('.r-road');
+    const progress = $('.r-progress');
+    const score = $('.r-score span');
+    const position = $('.r-place');
+    const prompt = $('.r-prompt');
+    const garage = $('.r-garage');
+    const overlay = $('.r-overlay');
+    const again = $('.r-again');
+
+    function select() {
+      garage.style.setProperty('--sky', `url("${new URL(art(course.id), document.baseURI)}")`);
+      for (const button of garage.querySelectorAll('button[data-car]')) {
+        button.setAttribute('aria-pressed', button.dataset.car === color);
+      }
+      for (const button of garage.querySelectorAll('button[data-track]')) {
+        button.setAttribute('aria-pressed', button.dataset.track === course.id);
+      }
+    }
+    garage.onclick = e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      ctx.audio.unlock();
+      ctx.audio.pop();
+      if (button.dataset.car) {
+        color = button.dataset.car;
+        ctx.settings.set('car', color);
+      } else if (button.dataset.track) {
+        course = TRACKS.find(t => t.id === button.dataset.track);
+        ctx.settings.set('track', course.id);
+      } else {
+        start();
+        return;
+      }
+      select();
+    };
+
+    function showPhase(next) {
+      phase = next;
+      garage.hidden = next !== 'garage';
+      overlay.hidden = next !== 'paused' && next !== 'finish';
+      canvas.hidden = next === 'garage';
+      for (const el of root.querySelectorAll('.r-turn, .r-hud, .r-prompt')) el.hidden = next !== 'race';
+    }
+    function updateHud() {
+      const percent = Math.round(100 * race.distance / FINISH);
+      if (progress.getAttribute('aria-valuenow') !== String(percent)) {
+        progress.setAttribute('aria-valuenow', percent);
+        progress.firstElementChild.style.width = percent + '%';
+      }
+      const rank = PLACES[place(race) - 1];
+      if (position.textContent !== rank) position.textContent = rank;
+    }
+
+    function start() {
+      showPhase('race');
+      race = createRace(ctx.shuffle);
+      track = makeTrack(canvas, course, color, calm, $('.r-left'));
+      score.textContent = '0';
+      updateHud();
+      countdown = 2.1;
+      prompt.textContent = '3';
+      ctx.speak('Steer towards the stars!');
+      run();
+    }
+    function run() {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      const dt = Math.min(.06, (now - last) / 1000) * (calm ? .75 : 1);
+      last = now;
+      if (countdown > -.7) {
+        countdown -= dt;
+        const text = countdown > 0 ? String(Math.ceil(countdown / .7)) : countdown > -.7 ? 'Go!' : '';
+        if (text !== prompt.textContent) {
+          prompt.textContent = text;
+          if (text) ctx.audio.tone(countdown > 0 ? 390 : 760, { duration: .18, volume: .3 });
+          if (text === 'Go!') ctx.audio.tone(75, { type: 'triangle', glide: 3.5, duration: .8, volume: .28 });
+        }
+      }
+      if (countdown <= 0 && advance(race, dt)) {
+        score.textContent = String(race.score);
+        const r = score.getBoundingClientRect();
+        ctx.confetti(r.left, r.bottom, { count: 10, colors: ['#ffcd20', '#fffa94', '#fff'] });
+        ctx.audio.pop({ pitch: 1.45 });
+        ctx.audio.swoosh({ pitch: 1.25, volume: .16 });
+      }
+      track.draw(race);
+      updateHud();
+      if (race.distance >= FINISH) finish();
+      else frame = requestAnimationFrame(tick);
+    }
+
+    function finish() {
+      showPhase('finish');
+      const rank = place(race);
+      const key = 'best:' + course.id;
+      const best = Math.max(race.score, ctx.settings.get(key, 0));
+      ctx.settings.set(key, best);
+      $('.r-result h3').textContent = rank === 1 ? 'You won!' : 'You did it!';
+      $('.r-result-score').innerHTML = `${PLACES[rank - 1]} · ${image('star')} ${race.score} / ${STAR_COUNT}
+        <small>${course.title} · Best ${best}</small>`;
+      again.textContent = 'Race again';
+      ctx.audio.cheer();
+      ctx.confetti(innerWidth / 2, innerHeight * .38, { count: 55 });
+      ctx.award();
+      again.focus({ preventScroll: true });
+    }
+
+    function pause() {
+      if (phase !== 'race') return;
+      cancelAnimationFrame(frame);
+      showPhase('paused');
+      $('.r-result h3').textContent = 'Paused';
+      $('.r-result-score').textContent = course.title;
+      again.textContent = 'Resume';
+      again.focus({ preventScroll: true });
+    }
+    $('.r-pause').onclick = pause;
+    again.onclick = () => {
+      ctx.audio.unlock();
+      if (phase === 'paused') {
+        showPhase('race');
+        track.resize();
+        run();
+      } else start();
+    };
+    $('.r-change').onclick = () => {
+      showPhase('garage');
+      $('.r-start').focus({ preventScroll: true });
+    };
+
+    function turn(step) {
+      if (phase === 'race') steer(race, race.target + step);
+    }
+    $('.r-left').onclick = () => turn(-1);
+    $('.r-right').onclick = () => turn(1);
+
+    function aim(event) {
+      if (phase !== 'race' || !event.isPrimary) return;
+      const r = canvas.getBoundingClientRect();
+      steer(race, track.laneAt(event.clientX - r.left, event.clientY - r.top));
+    }
+    canvas.onpointerdown = aim;
+    canvas.onpointermove = event => {
+      if (event.buttons) aim(event);
+    };
+    function keydown(e) {
+      if (phase !== 'race' || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+      if (document.querySelector('.popover:not([hidden])')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.key === 'Escape') pause();
+      else turn(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+    function onVisibility() {
+      if (document.hidden) pause();
+    }
+
+    const observer = new ResizeObserver(() => {
+      if (phase !== 'garage') {
+        track.resize();
+        track.draw(race);
+      }
+    });
+    observer.observe(canvas);
+    // Check for an open popover before the shell handles Escape.
+    window.addEventListener('keydown', keydown, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    showPhase('garage');
+    select();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('keydown', keydown, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  },
+};
