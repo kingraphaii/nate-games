@@ -38,6 +38,19 @@ export const CATALOG = {
       { id: 'racing:cup', emoji: '🏆', name: 'Trophy' },
     ],
   },
+  picnic: {
+    title: 'Dino Picnic', emoji: '🦕', set: 'dinosaur',
+    items: [
+      { id: 'picnic:longneck', emoji: '🦕', name: 'Longneck' },
+      { id: 'picnic:apple', emoji: '🍎', name: 'Red Apple' },
+      { id: 'picnic:egg', emoji: '🥚', name: 'Dinosaur Egg' },
+      { id: 'picnic:tree', emoji: '🌴', name: 'Palm Tree' },
+      { id: 'picnic:orange', emoji: '🍊', name: 'Orange' },
+      { id: 'picnic:volcano', emoji: '🌋', name: 'Volcano' },
+      { id: 'picnic:basket', emoji: '🧺', name: 'Picnic Basket' },
+      { id: 'picnic:rex', emoji: '🦖', name: 'T. rex' },
+    ],
+  },
   memory: {
     title: 'Memory Match', emoji: '🐯', set: 'memory',
     items: [

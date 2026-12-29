@@ -10,6 +10,7 @@
  * Order in this array = order on the home screen.
  */
 import racing from './racing/game.js';
+import picnic from './picnic/game.js';
 import stickers from './stickers/game.js';
 import animals from './animals/game.js';
 import peekaboo from './peekaboo/game.js';
@@ -25,7 +26,7 @@ import music from './music/game.js';
 
 import { assertValidGame } from '../core/game-api.js';
 
-export const GAMES = [stickers, racing, animals, peekaboo, bubbles, balloons, fruit, memory, trace, match, numbers, letters, music].map(assertValidGame);
+export const GAMES = [stickers, racing, picnic, animals, peekaboo, bubbles, balloons, fruit, memory, trace, match, numbers, letters, music].map(assertValidGame);
 
 export function getGame(id) {
   return GAMES.find((g) => g.id === id) || null;

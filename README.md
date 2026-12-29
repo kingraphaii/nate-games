@@ -14,12 +14,13 @@ server — and is hosted free on **GitHub Pages**.
   toddler learning to use an external mouse.
 - **Themes** offers nine choices. Select **Random theme** for a surprise.
   Rainbow Fun shows a meadow. The other themes use animated backgrounds.
-- The menu has **twelve games** with illustrated buttons. Select **Surprise me!** for a random game.
+- The menu has **thirteen games** with illustrated buttons. Select **Surprise me!** for a random game.
 
   | Game | What it teaches |
   |------|-----------------|
-  | 📖 **Sticker Book** | Collect 96 stickers. Decorate **My meadow** with copies of your stickers. |
-  | 🏎️ **[Star Racers](https://kingraphaii.github.io/nate-games/#/play/racing)** | Pick a car and a track. Steer towards the stars to pass two other cars. |
+  | 📖 **Sticker Book** | Collect 104 stickers. Decorate **My meadow** with copies of your stickers. |
+  | 🏎️ **[Star Racers](https://kingraphaii.github.io/nate-games/#/play/racing)** | Pick a car and a track. Click to jump, turn and use turbo speed. |
+  | 🦕 **[Dino Picnic](https://kingraphaii.github.io/nate-games/#/play/picnic)** | Move the mouse to catch fruit. Catch five pieces of fruit to hatch a dinosaur. |
   | 🐮 **Animal Friends** | Match one of 20 animal pictures or select Listen to practise animal names |
   | 🙈 **Peekaboo!** | Open the curtains to reveal a hidden friend — cause & effect, for the youngest |
   | 🫧 **Bubble Pop** | Pop bubbles and free the fish for bonus points |
@@ -31,9 +32,16 @@ server — and is hosted free on **GitHub Pages**.
   | 🔢 **Count With Me** | Tap each object to count to 5 or 10 |
   | 🔤 **Letter Sounds** | Find a letter, learn its phonics sound — alphabet + reading |
   | 🎶 **Music Party** | Build a band, play a song, or throw a dance party — music + cause-and-effect |
-- **Star Racers** drives the car forward. Move the mouse left or right to steer. You do not need to click.
-  You can also tap a lane or press one arrow key at a time.
-  The car jumps automatically on ramps. A magnet attracts stars across all lanes. A lightning bolt gives a turbo boost.
+- **Dino Picnic** starts with a baby dinosaur. Move the mouse left or right. The dinosaur follows without a click.
+  You can also tap the fruit or use the arrow keys. Missed fruit falls again.
+  The game saves the fruit and the dinosaur on this device. Rest the pointer on **Play again!** to start another picnic.
+- **Star Racers** steers the car towards the stars. The race stops three times.
+  Click the yellow button to jump, turn or use turbo speed. The button stays in the same place.
+  Both other cars wait. There is no time limit.
+  You can also press either arrow key at each stop.
+  During the race, tap a lane or press one arrow key to steer. The car then takes control again.
+  If the car already faces the next star, the button activates a magnet instead of a turn.
+  A magnet attracts stars across all lanes. A lightning bolt gives a turbo boost.
   Each of the six tracks has twelve stars and a separate best score.
   Hit a foam cone, bounce a beach ball or splash through water. You keep your speed and stars.
   Every finish counts towards a new car. The dinosaur, buggy and rocket unlock after 1, 3 and 6 races.
@@ -81,9 +89,11 @@ nate-games/
 ├── manifest.webmanifest    # PWA manifest (install to home screen)
 ├── sw.js                   # service worker: offline precache (bump CACHE to ship)
 ├── css/style.css           # global styles + theme variables + big-target UI
+├── css/picnic.css          # Dino Picnic play area and controls
 ├── css/racing.css          # Star Racers garage, controls and results
 ├── assets/                 # app icons (private/ is gitignored personal art)
 │   ├── games/              # WebP illustrations for the home screen
+│   ├── picnic/             # dinosaur pictures and valley
 │   ├── racing/             # cars, scenery and race markers
 │   ├── fonts/              # Local fonts and licences
 │   └── sounds/             # optional recorded clips + CREDITS/manifest (see its README)
@@ -106,7 +116,7 @@ nate-games/
 │   │   ├── ocean.js  space.js  dino.js  farm.js
 │   └── games/              # one folder per game + index.js registry
 │       ├── index.js
-│       ├── stickers/  racing/  animals/  peekaboo/  bubbles/  balloons/
+│       ├── stickers/  racing/  picnic/  animals/  peekaboo/  bubbles/  balloons/
 │       └── fruit/  memory/  trace/  match/  numbers/  letters/  music/
 ├── tools/                  # dev-only CI checks (registry smoke test, sw precache)
 ├── .github/workflows/      # GitHub Pages deploy + CI checks
@@ -131,6 +141,6 @@ Every push to `main` is deployed automatically by the GitHub Actions workflow in
 ## License
 
 The code uses the [MIT licence](LICENSE).
-Star Racers uses [Three.js 0.180.0](src/vendor/three/LICENSE) for the cars and stars.
-The offline cache includes both Three.js modules. The game uses canvas graphics when WebGL 2 is unavailable or the device requests reduced motion.
+Star Racers and Dino Picnic use [Three.js 0.180.0](src/vendor/three/LICENSE) for the cars, tracks, garage and dinosaurs.
+The offline cache includes both Three.js modules. Both games support devices without WebGL 2. Both games also support reduced motion.
 [Lilita One](assets/fonts/lilita-one-LICENSE.txt) and [Fredoka](assets/fonts/fredoka-LICENSE.txt) use the SIL Open Font License 1.1.

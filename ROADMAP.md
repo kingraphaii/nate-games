@@ -12,8 +12,8 @@ Check items off as they ship, and add your own.
 
 ## ✅ Already built
 
-The [game list](README.md#what-it-does) describes all twelve games, nine themes and the Sticker Book.
-Children can race on six tracks, complete picture goals and decorate a meadow with stickers.
+The [game list](README.md#what-it-does) describes all thirteen games, nine themes and the Sticker Book.
+Children can race on six tracks, hatch dinosaurs, complete picture goals and decorate a meadow with stickers.
 The app saves progress on the device and supports offline play.
 
 ---

@@ -20,6 +20,7 @@ const ASSETS = [
   'manifest.webmanifest',
   'css/style.css',
   'css/racing.css',
+  'css/picnic.css',
   'assets/icon-192.png',
   'assets/icon-512.png',
   'assets/maskable-512.png',
@@ -45,6 +46,11 @@ const ASSETS = [
   'assets/games/trace.webp',
   'assets/games/memory.webp',
   'assets/games/racing.webp',
+  'assets/games/picnic.webp',
+  'assets/picnic/valley.webp',
+  'assets/picnic/0.webp',
+  'assets/picnic/1.webp',
+  'assets/picnic/2.webp',
   // Cars, scenery and rewards
   'assets/racing/shark-front.webp',
   'assets/racing/shark.webp',
@@ -129,6 +135,8 @@ const ASSETS = [
   'src/games/music/game.js',
   'src/games/numbers/game.js',
   'src/games/peekaboo/game.js',
+  'src/games/picnic/game.js',
+  'src/games/picnic/dinos.js',
   'src/games/stickers/game.js',
   'src/games/trace/game.js',
 ];
