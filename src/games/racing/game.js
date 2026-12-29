@@ -1,4 +1,5 @@
-import { advance, createRace, FINISH, place, STAR_COUNT, steer } from './race.js';
+import { advance, createRace, FINISH, place, STAR_COUNT, steer, UNLOCK_AT, unlockedCount } from './race.js';
+import { stickerState } from '../../core/stickers.js';
 import { art, CARS, makeTrack, TRACKS } from './track.js';
 
 const image = name => `<img src="${art(name)}" alt="">`;
@@ -14,8 +15,12 @@ export default {
 
   mount(root, ctx) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Each completed race already earns one sticker milestone, including earlier races.
+    const finishes = () => stickerState().counts.racing || 0;
+    let available = unlockedCount(finishes());
+    let prize;
     const saved = ctx.settings.get('car');
-    let color = CARS.includes(saved) ? saved : CARS[0];
+    let color = CARS.slice(0, available).includes(saved) ? saved : CARS[0];
     const savedTrack = ctx.settings.get('track');
     let course = TRACKS.find(t => t.id === savedTrack) || TRACKS[0];
     let frame, last, race, track, countdown, phase;
@@ -25,14 +30,14 @@ export default {
         <div class="r-garage">
           <h3>Pick your car!</h3>
           <div class="r-cars" role="group" aria-label="Car">
-            ${CARS.map(c => `<button data-car="${c}" aria-label="${c} car">${image(c + '-front')}</button>`).join('')}
+            ${CARS.map(c => `<button data-car="${c}" aria-label="${c} car">${image(c + '-front')}<span></span></button>`).join('')}
           </div>
           <div class="r-tracks" role="group" aria-label="Track">
             ${TRACKS.map(t => `<button data-track="${t.id}">${image(t.id)}<span>${t.title}</span></button>`).join('')}
           </div>
           <button class="r-go r-start">${image('flag')} Race!</button>
         </div>
-        <canvas class="r-road" aria-label="Tap a lane or use the arrow keys to collect stars"></canvas>
+        <canvas class="r-road" aria-label="Move the mouse, tap a lane or use the arrow keys to collect stars"></canvas>
         <div class="r-hud">
           <div class="r-score">${image('star')}<span></span></div>
           <div class="r-progress" role="progressbar" aria-label="Race distance" aria-valuemin="0" aria-valuemax="100">
@@ -43,6 +48,7 @@ export default {
         </div>
         <button class="r-left r-turn" aria-label="Steer left">${arrow}</button>
         <button class="r-right r-turn" aria-label="Steer right">${arrow}</button>
+        <div class="r-effect" role="status"></div>
         <div class="r-prompt" role="status"></div>
         <div class="r-overlay">
           <div class="r-result">
@@ -52,6 +58,7 @@ export default {
             <div class="r-options">
               <button class="r-change">Garage</button>
               <button class="r-go r-again"></button>
+              <button class="r-next">Next track</button>
             </div>
           </div>
         </div>
@@ -61,15 +68,26 @@ export default {
     const progress = $('.r-progress');
     const score = $('.r-score span');
     const position = $('.r-place');
+    const effect = $('.r-effect');
+    const trophy = $('.r-result > img');
     const prompt = $('.r-prompt');
     const garage = $('.r-garage');
     const overlay = $('.r-overlay');
     const again = $('.r-again');
 
     function select() {
+      const count = finishes();
       garage.style.setProperty('--sky', `url("${new URL(art(course.id), document.baseURI)}")`);
       for (const button of garage.querySelectorAll('button[data-car]')) {
+        const index = CARS.indexOf(button.dataset.car);
+        const locked = index >= available;
+        const left = UNLOCK_AT[index - 3] - count;
+        const hint = locked ? `Finish ${left} more ${left === 1 ? 'race' : 'races'}` : '';
         button.setAttribute('aria-pressed', button.dataset.car === color);
+        button.setAttribute('aria-disabled', locked);
+        button.setAttribute('aria-label', button.dataset.car + ' car' + (locked ? '. ' + hint : ''));
+        button.title = hint;
+        button.querySelector('span').textContent = locked ? '🔒 ' + left + ' 🏁' : '';
       }
       for (const button of garage.querySelectorAll('button[data-track]')) {
         button.setAttribute('aria-pressed', button.dataset.track === course.id);
@@ -81,6 +99,10 @@ export default {
       ctx.audio.unlock();
       ctx.audio.pop();
       if (button.dataset.car) {
+        if (button.getAttribute('aria-disabled') === 'true') {
+          ctx.speak(button.title + ' to get this car!');
+          return;
+        }
         color = button.dataset.car;
         ctx.settings.set('car', color);
       } else if (button.dataset.track) {
@@ -98,7 +120,8 @@ export default {
       garage.hidden = next !== 'garage';
       overlay.hidden = next !== 'paused' && next !== 'finish';
       canvas.hidden = next === 'garage';
-      for (const el of root.querySelectorAll('.r-turn, .r-hud, .r-prompt')) el.hidden = next !== 'race';
+      $('.r-next').hidden = next !== 'finish';
+      for (const el of root.querySelectorAll('.r-turn, .r-hud, .r-prompt, .r-effect')) el.hidden = next !== 'race';
     }
     function updateHud() {
       const percent = Math.round(100 * race.distance / FINISH);
@@ -112,13 +135,15 @@ export default {
 
     function start() {
       showPhase('race');
-      race = createRace(ctx.shuffle);
+      prize = null;
+      effect.textContent = '';
+      race = createRace(ctx.shuffle, course.features);
       track = makeTrack(canvas, course, color, calm, $('.r-left'));
       score.textContent = '0';
       updateHud();
       countdown = 2.1;
       prompt.textContent = '3';
-      ctx.speak('Steer towards the stars!');
+      ctx.speak('Move to the stars!');
       run();
     }
     function run() {
@@ -127,7 +152,7 @@ export default {
     }
 
     function tick(now) {
-      const dt = Math.min(.06, (now - last) / 1000) * (calm ? .75 : 1);
+      const dt = Math.max(0, Math.min(.06, (now - last) / 1000)) * (calm ? .75 : 1);
       last = now;
       if (countdown > -.7) {
         countdown -= dt;
@@ -145,6 +170,13 @@ export default {
         ctx.audio.pop({ pitch: 1.45 });
         ctx.audio.swoosh({ pitch: 1.25, volume: .16 });
       }
+      if (race.event) {
+        const jump = race.event === 'jump';
+        ctx.audio.tone(jump ? 220 : 440, { type: 'sine', glide: jump ? 3 : 2, duration: jump ? .48 : .26, volume: .25 });
+        if (race.event === 'turbo') ctx.audio.swoosh({ pitch: .8, volume: .4 });
+      }
+      const label = race.jump ? 'Jump!' : race.magnet ? '🧲 Star magnet!' : race.turbo ? '⚡ Turbo!' : '';
+      if (effect.textContent !== label) effect.textContent = label;
       track.draw(race);
       updateHud();
       if (race.distance >= FINISH) finish();
@@ -164,6 +196,20 @@ export default {
       ctx.audio.cheer();
       ctx.confetti(innerWidth / 2, innerHeight * .38, { count: 55 });
       ctx.award();
+      const count = finishes();
+      const next = unlockedCount(count);
+      prize = next > available ? CARS[next - 1] : null;
+      available = next;
+      trophy.src = art(prize ? prize + '-front' : 'cup');
+      if (prize) {
+        $('.r-result h3').textContent = 'New car!';
+        again.textContent = 'Try it!';
+        ctx.speak('You got a new car!');
+      } else if (available < CARS.length) {
+        const left = UNLOCK_AT[available - 3] - count;
+        $('.r-result-score small').textContent += ' · ' + left + ' 🏁 to unlock';
+      }
+      select();
       again.focus({ preventScroll: true });
     }
 
@@ -171,19 +217,34 @@ export default {
       if (phase !== 'race') return;
       cancelAnimationFrame(frame);
       showPhase('paused');
+      trophy.src = art('cup');
       $('.r-result h3').textContent = 'Paused';
       $('.r-result-score').textContent = course.title;
       again.textContent = 'Resume';
       again.focus({ preventScroll: true });
     }
     $('.r-pause').onclick = pause;
+    $('.r-next').onclick = () => {
+      ctx.audio.unlock();
+      course = TRACKS[(TRACKS.indexOf(course) + 1) % TRACKS.length];
+      ctx.settings.set('track', course.id);
+      select();
+      start();
+    };
     again.onclick = () => {
       ctx.audio.unlock();
       if (phase === 'paused') {
         showPhase('race');
         track.resize();
         run();
-      } else start();
+      } else {
+        if (prize) {
+          color = prize;
+          ctx.settings.set('car', color);
+          select();
+        }
+        start();
+      }
     };
     $('.r-change').onclick = () => {
       showPhase('garage');
@@ -203,7 +264,16 @@ export default {
     }
     canvas.onpointerdown = aim;
     canvas.onpointermove = event => {
-      if (event.buttons) aim(event);
+      if (phase !== 'race' || !event.isPrimary) return;
+      if (event.buttons) return aim(event);
+      if (event.pointerType !== 'mouse' || !event.movementX) return;
+      if (document.querySelector('.popover:not([hidden])')) return;
+      // Follow the mouse across three broad bands. Ignore small shakes at the edges.
+      const r = canvas.getBoundingClientRect();
+      const x = (event.clientX - r.left) / r.width;
+      if (x < .31) steer(race, -1);
+      else if (x > .69) steer(race, 1);
+      else if (x > .36 && x < .64) steer(race, 0);
     };
     function keydown(e) {
       if (phase !== 'race' || e.altKey || e.ctrlKey || e.metaKey) return;

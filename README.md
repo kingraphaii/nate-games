@@ -31,8 +31,11 @@ server — and is hosted free on **GitHub Pages**.
   | 🔢 **Count With Me** | Tap each object to count to 5 or 10 |
   | 🔤 **Letter Sounds** | Find a letter, learn its phonics sound — alphabet + reading |
   | 🎶 **Music Party** | Build a band, play a song, or throw a dance party — music + cause-and-effect |
-- **Star Racers** drives the car forward. Tap a lane, drag across the road or use the left and right arrow keys.
-  Each star gives a short speed boost. Each track has twelve stars and a separate best score.
+- **Star Racers** drives the car forward. Move the mouse left or right to steer. You do not need to click.
+  You can also tap a lane or press one arrow key at a time.
+  The car jumps automatically on ramps. A magnet attracts stars across all lanes. A lightning bolt gives a turbo boost.
+  Each of the six tracks has twelve stars and a separate best score.
+  Finish one race for the dinosaur car, three for the buggy and six for the rocket. Every finish counts.
   Use **Pause** or press `Escape` to stop the race. Select **Resume** to continue.
 - **Goal** starts a challenge in Bubble Pop, Balloon Bash or Fruit Slice.
   Free three fish, pop three gold balloons or slice three rainbow fruits. Select **Again** to repeat the challenge.
