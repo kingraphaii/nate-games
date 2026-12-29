@@ -12,7 +12,7 @@
  * Paths are relative to this script's location, so the same worker works locally
  * and under the `/nate-games/` GitHub Pages base path. Bump CACHE to ship updates.
  */
-const CACHE = 'little-games-v11';
+const CACHE = 'little-games-v12';
 
 const ASSETS = [
   './',
@@ -110,6 +110,11 @@ const ASSETS = [
   'src/games/racing/cups.js',
   'src/games/racing/models.js',
   'src/games/racing/scene.js',
+  'src/games/racing/objects.js',
+  'src/games/racing/road.js',
+  'src/games/racing/scenery.js',
+  'src/games/racing/showroom.js',
+  'src/games/racing/sky.js',
   'src/games/racing/toys.js',
   'src/games/racing/game.js',
   'src/games/racing/race.js',

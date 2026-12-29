@@ -1,17 +1,25 @@
-import { advance, createRace, FINISH, place, STAR_COUNT, steer, UNLOCK_AT, unlockedCount } from './race.js';
+import { advance, createRace, FINISH, performAction, place, STAR_COUNT, steer, UNLOCK_AT, unlockedCount } from './race.js';
 import { CUPS, readCup, finishLeg, nextLeg } from './cups.js';
 import { stickerState } from '../../core/stickers.js';
 import { art, CARS, makeTrack, TRACKS } from './track.js';
 
 const image = name => `<img src="${art(name)}" alt="">`;
 const arrow = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24h34M22 9 7 24l15 15" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ACTIONS = {
+  jump: ['Jump!', 'Click to jump!'],
+  left: ['Left!', 'Click to turn left!'],
+  right: ['Right!', 'Click to turn right!'],
+  turbo: ['Turbo!', 'Click for turbo speed!'],
+  magnet: ['Magnet!', 'Click for a star magnet!'],
+};
 const PLACES = ['1st', '2nd', '3rd'];
+const lock = '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M4 12V8a6 6 0 1 1 12 0v4" fill="none" stroke="white" stroke-width="3"/><rect y="10" width="20" height="14" rx="4" fill="#ffdb4a"/><circle cx="10" cy="17" r="2.5" fill="#774b11"/></svg>';
 
 export default {
   id: 'racing',
   title: 'Star Racers',
   emoji: '🏎️',
-  blurb: 'Steer towards the stars to speed up!',
+  blurb: 'Click to jump, turn and zoom!',
   tags: ['racing', 'mouse', 'keyboard'],
 
   mount(root, ctx) {
@@ -26,24 +34,30 @@ export default {
     let course = TRACKS.find(t => t.id === savedTrack) || TRACKS[0];
     const getCup = cup => readCup(ctx.settings.get('cup:' + cup.id));
     let cup, standings;
-    let frame, last, race, track, countdown, phase;
+    let frame, last, race, track, countdown, phase, showroom;
     const $ = selector => root.querySelector(selector);
     root.innerHTML = `
       <div class="rally">
         <div class="r-garage">
-          <h3>Pick your car!</h3>
-          <div class="r-cars" role="group" aria-label="Car">
-            ${CARS.map(c => `<button data-car="${c}" aria-label="${c} car">${image(c + '-front')}<span></span></button>`).join('')}
-          </div>
-          <div class="r-tracks" role="group" aria-label="Track">
-            ${TRACKS.map(t => `<button data-track="${t.id}">${image(t.id)}<span>${t.title}</span></button>`).join('')}
-          </div>
+          <div class="r-stage" aria-hidden="true">${image(color + '-front')}</div>
+          <section class="r-picker">
+            <h3>Pick your car!</h3>
+            <div class="r-cars" role="group" aria-label="Car">
+              ${CARS.map(c => `<button data-car="${c}" aria-label="${c} car">${image(c + '-front')}<span></span></button>`).join('')}
+            </div>
+          </section>
+          <section class="r-courses">
+            <h3>Pick a track!</h3>
+            <div class="r-tracks" role="group" aria-label="Track">
+              ${TRACKS.map(t => `<button data-track="${t.id}">${image(t.id)}<span>${t.title}</span></button>`).join('')}
+            </div>
+          </section>
           <div class="r-modes" role="group" aria-label="Single race or championship">
             <button class="r-go r-start">${image('flag')} Race!</button>
             ${CUPS.map(c => `<button data-cup="${c.id}">${image('cup')}<span>${c.title}<small></small></span></button>`).join('')}
           </div>
         </div>
-        <canvas class="r-road" aria-label="Move the mouse, tap a lane or use the arrow keys to collect stars"></canvas>
+        <canvas class="r-road" aria-label="The car drives itself. Click the yellow button to jump, turn or boost. Arrow keys steer."></canvas>
         <div class="r-hud">
           <div class="r-score">${image('star')}<span></span></div>
           <div class="r-progress" role="progressbar" aria-label="Race distance" aria-valuemin="0" aria-valuemax="100">
@@ -57,6 +71,26 @@ export default {
         <button class="r-right r-turn" aria-label="Steer right">${arrow}</button>
         <div class="r-effect" role="status"></div>
         <div class="r-prompt" role="status"></div>
+        <div class="r-action" hidden>
+          <button class="r-go r-do">
+            <span class="r-sign">
+              ${arrow}
+              <svg class="r-magnet" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="none" stroke="white" stroke-width="11" d="M11 5v20a13 13 0 0 0 26 0V5"/>
+                <path fill="none" stroke="#ff3456" stroke-width="9" d="M11 14v11a13 13 0 0 0 26 0V14"/>
+              </svg>
+              <svg class="r-bolt" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#fff27c" stroke="white" stroke-width="3" stroke-linejoin="round" d="M23 4h15L27 20h12L14 45l6-19H9Z"/>
+              </svg>
+            </span>
+            <span class="r-call"></span>
+            <svg class="r-hand" viewBox="0 0 74 82" aria-hidden="true">
+              <path fill="white" stroke="#153779" stroke-width="5" stroke-linejoin="round"
+                d="M22 45V10a6 6 0 0 1 12 0v23c0-9 13-9 13 1 1-7 12-6 12 3 4-5 11-2 11 6 0 15-5 24-9 33H28L6 49c-6-9 4-17 16-4Z"/>
+              <path stroke="#c6dff6" stroke-width="4" stroke-linecap="round" d="M34 34v10m13-9v9m12-6v7"/>
+            </svg>
+          </button>
+        </div>
         <div class="r-overlay">
           <div class="r-result">
             ${image('cup')}
@@ -79,6 +113,9 @@ export default {
     const trophy = $('.r-result > img');
     const prompt = $('.r-prompt');
     const garage = $('.r-garage');
+    const stage = $('.r-stage');
+    const action = $('.r-action');
+    const trigger = $('.r-do');
     const overlay = $('.r-overlay');
     const again = $('.r-again');
 
@@ -91,6 +128,8 @@ export default {
         badge.textContent = leg > 1 ? `Race ${leg} of 3` : entry.best ? `Best ${entry.best} / 9` : '3 races';
       }
       garage.style.setProperty('--sky', `url("${new URL(art(course.id), document.baseURI)}")`);
+      stage.querySelector('img').src = art(color + '-front');
+      showroom?.select(color);
       for (const button of garage.querySelectorAll('button[data-car]')) {
         const index = CARS.indexOf(button.dataset.car);
         const locked = index >= available;
@@ -100,7 +139,7 @@ export default {
         button.setAttribute('aria-disabled', locked);
         button.setAttribute('aria-label', button.dataset.car + ' car' + (locked ? '. ' + hint : ''));
         button.title = hint;
-        button.querySelector('span').textContent = locked ? '🔒 ' + left + ' 🏁' : '';
+        button.querySelector('span').innerHTML = locked ? lock + left + image('flag') : '';
       }
       for (const button of garage.querySelectorAll('button[data-track]')) {
         button.setAttribute('aria-pressed', button.dataset.track === course.id);
@@ -130,9 +169,22 @@ export default {
       select();
     };
 
+    function closeShowroom() {
+      showroom?.dispose();
+      showroom = null;
+    }
     function showPhase(next) {
       phase = next;
       garage.hidden = next !== 'garage';
+      if (garage.hidden) closeShowroom();
+      else if (!calm && window.WebGL2RenderingContext) {
+        import('./showroom.js').then(({ openShowroom }) => {
+          if (phase !== 'garage' || showroom) return;
+          showroom = openShowroom(stage, closeShowroom);
+          showroom?.select(color);
+        }).catch(closeShowroom);
+      }
+      action.hidden = next !== 'race' || !race?.action;
       overlay.hidden = next !== 'paused' && next !== 'finish';
       canvas.hidden = next === 'garage';
       $('.r-next').hidden = next !== 'finish' || !!cup;
@@ -161,16 +213,16 @@ export default {
         course = TRACKS.find(t => t.id === cup.tracks[leg - 1]);
         $('.r-leg').textContent = `${cup.title} · ${leg}/3`;
       }
+      race = createRace(ctx.shuffle, course.features, { guided: true });
       showPhase('race');
       prize = null;
       effect.textContent = '';
-      race = createRace(ctx.shuffle, course.features);
       track = makeTrack(canvas, course, color, calm, $('.r-left'));
       score.textContent = '0';
       updateHud();
       countdown = 2.1;
       prompt.textContent = '3';
-      ctx.speak(cup ? `${cup.title}! Race ${nextLeg(standings.scores)}! ${course.title}!` : 'Move to the stars!');
+      ctx.speak(cup ? `${cup.title}! Race ${nextLeg(standings.scores)}! ${course.title}!` : 'Get ready to race!');
       run();
     }
     function run() {
@@ -178,8 +230,29 @@ export default {
       frame = requestAnimationFrame(tick);
     }
 
+    function waitForClick() {
+      const [label, voice] = ACTIONS[race.action];
+      action.dataset.action = race.action;
+      $('.r-call').textContent = label;
+      action.hidden = false;
+      trigger.focus({ preventScroll: true });
+      ctx.audio.tone(560, { duration: .28, glide: 1.5 });
+      ctx.speak(voice);
+    }
+
+    trigger.onclick = () => {
+      if (phase !== 'race' || !performAction(race)) return;
+      action.hidden = true;
+      ctx.audio.unlock();
+      ctx.audio.swoosh({ pitch: .9, volume: .4 });
+      const r = canvas.getBoundingClientRect();
+      ctx.confetti(r.left + r.width / 2, r.top + r.height * .36, { count: 20 });
+      run();
+    };
+
     function tick(now) {
-      const dt = Math.max(0, Math.min(.06, (now - last) / 1000)) * (calm ? .75 : 1);
+      const speed = calm ? .75 : race.jump ? .72 : 1;
+      const dt = Math.max(0, Math.min(.09, (now - last) / 1000)) * speed;
       last = now;
       if (countdown > -.7) {
         countdown -= dt;
@@ -210,7 +283,8 @@ export default {
       if (effect.textContent !== label) effect.textContent = label;
       track.draw(race);
       updateHud();
-      if (race.distance >= FINISH) finish();
+      if (race.action) waitForClick();
+      else if (race.distance >= FINISH) finish();
       else frame = requestAnimationFrame(tick);
     }
 
@@ -280,7 +354,9 @@ export default {
       if (phase === 'paused') {
         showPhase('race');
         track.resize();
-        run();
+        track.draw(race);
+        if (race.action) waitForClick();
+        else run();
       } else {
         if (prize && !cup) {
           color = prize;
@@ -313,18 +389,6 @@ export default {
       steer(race, track.laneAt(event.clientX - r.left, event.clientY - r.top));
     }
     canvas.onpointerdown = aim;
-    canvas.onpointermove = event => {
-      if (phase !== 'race' || !event.isPrimary) return;
-      if (event.buttons) return aim(event);
-      if (event.pointerType !== 'mouse' || !event.movementX) return;
-      if (document.querySelector('.popover:not([hidden])')) return;
-      // Follow the mouse across three broad bands. Ignore small shakes at the edges.
-      const r = canvas.getBoundingClientRect();
-      const x = (event.clientX - r.left) / r.width;
-      if (x < .31) steer(race, -1);
-      else if (x > .69) steer(race, 1);
-      else if (x > .36 && x < .64) steer(race, 0);
-    };
     function keydown(e) {
       if (phase !== 'race' || e.altKey || e.ctrlKey || e.metaKey) return;
       if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
@@ -332,6 +396,7 @@ export default {
       e.preventDefault();
       if (e.repeat) return;
       if (e.key === 'Escape') pause();
+      else if (race.action) trigger.click();
       else turn(e.key === 'ArrowLeft' ? -1 : 1);
     }
     function onVisibility() {
@@ -352,6 +417,8 @@ export default {
     select();
 
     return () => {
+      phase = 'exit';
+      closeShowroom();
       cancelAnimationFrame(frame);
       clearTrack();
       observer.disconnect();

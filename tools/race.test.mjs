@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, BOOST, createRace, FINISH, place, STAR_COUNT, steer, unlockedCount } from '../src/games/racing/race.js';
+import { advance, BOOST, createRace, FINISH, performAction, place, STAR_COUNT, steer, unlockedCount } from '../src/games/racing/race.js';
+import { coursePath } from '../src/games/racing/road.js';
 import { TRACKS } from '../src/games/racing/track.js';
 import { shuffle } from '../src/core/game-api.js';
 
@@ -149,4 +150,87 @@ test('toy obstacles react once on contact, without a penalty or extra input', ()
     assert.equal(race.reaction, null);
     assert.equal(race.score, clear.score);
   }
+});
+
+test('guided races freeze at three actions and finish with three clicks on every track', () => {
+  for (const course of TRACKS) {
+    for (const fps of [15, 60, 120]) {
+      for (const order of [a => a, a => a.reverse()]) {
+        const race = createRace(order, course.features, { guided: true });
+        const clicks = [];
+        for (let i = 0; i < 40 * fps && race.distance < FINISH; i++) {
+          advance(race, 1 / fps);
+          if (!race.action) continue;
+          const paused = structuredClone(race);
+          for (let frame = 0; frame < fps * 3; frame++) advance(race, 1 / fps);
+          assert.deepEqual(race, paused);
+          const action = race.action;
+          clicks.push(action);
+          assert.ok(performAction(race));
+          assert.equal(performAction(race), false);
+          assert.equal(race.action, null);
+          if (action === 'jump') {
+            for (let f = 0; f < fps / 2; f++) advance(race, 1 / fps);
+            assert.ok(race.jump > 0);
+          } else if (action === 'turbo') {
+            assert.ok(race.turbo >= 2);
+          } else {
+            assert.equal(race.target, race.stars[0].lane);
+            assert.equal(action, race.target > paused.lane ? 'right' : 'left');
+            const lane = race.target;
+            advance(race, 1 / fps);
+            assert.equal(race.target, lane, course.id + ' must keep the chosen direction');
+          }
+        }
+        assert.match(clicks.join(' '), /^jump (left|right) turbo$/);
+        assert.equal(race.distance, FINISH, course.id);
+        assert.equal(race.score, STAR_COUNT, course.id);
+        assert.equal(place(race), 1, course.id);
+      }
+    }
+  }
+});
+
+test('one arrow press takes control, then automatic steering returns', () => {
+  const race = createRace(a => a, TRACKS[0].features, { guided: true });
+  steer(race, -1);
+  for (let i = 0; i < 40; i++) advance(race, 1 / 60);
+  assert.ok(race.lane < -.95);
+  for (let i = 0; i < 90; i++) advance(race, 1 / 60);
+  assert.equal(race.score, 1);
+  assert.ok(Math.abs(race.lane) < .05);
+});
+
+test('the 3D car heading and pitch follow the road across all six courses', () => {
+  for (const course of TRACKS) {
+    const path = coursePath(course);
+    for (let d = 0; d <= FINISH; d += 3) {
+      const p = path(d);
+      const a = path(d - .001);
+      const b = path(d + .001);
+      assert.equal(p.z, -d);
+      assert.ok(Math.abs(p.yaw + Math.atan2(b.x - a.x, a.z - b.z)) < .00001);
+      assert.ok(Math.abs(p.pitch - Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, a.z - b.z))) < .00001);
+    }
+  }
+});
+
+test('a driver already in the right lane can activate a magnet instead of a redundant turn', () => {
+  const race = createRace(a => a, TRACKS[0].features, { guided: true });
+  for (let i = 0; i < 1200; i++) {
+    if (race.distance >= 125) steer(race, 1);
+    advance(race, 1 / 60);
+    if (race.action === 'jump') performAction(race);
+    if (race.action) break;
+  }
+  assert.equal(race.action, 'magnet');
+  assert.ok(performAction(race));
+  assert.ok(race.magnet > 0);
+});
+
+test('invalid pointer coordinates cannot send a car off the track before the first frame', () => {
+  const race = createRace(a => a);
+  steer(race, NaN);
+  advance(race, 1 / 60);
+  assert.equal(race.lane, 0);
 });

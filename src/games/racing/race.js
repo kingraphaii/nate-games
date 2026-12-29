@@ -1,5 +1,6 @@
 /** Distances in metres, time in seconds, lanes -1 (left), 0 and 1 (right). */
 const SPACING = 26;
+const STAR_APPROACH = 18;
 export const STAR_COUNT = 12;
 export const FINISH = SPACING * (STAR_COUNT + 1);
 export const BOOST = 1.3;
@@ -10,7 +11,7 @@ export function unlockedCount(finishes) {
   return 3 + UNLOCK_AT.filter(n => finishes >= n).length;
 }
 
-export function createRace(shuffle, features = []) {
+export function createRace(shuffle, features = [], { guided = false } = {}) {
   // Start straight ahead. Each group visits all lanes, so every lane gets a turn.
   const lanes = [0, ...shuffle([-1, 1])];
   while (lanes.length < STAR_COUNT) {
@@ -18,7 +19,17 @@ export function createRace(shuffle, features = []) {
     if (lanes.at(-1) === next[0]) next.push(next.shift());
     lanes.push(...next);
   }
+  const ramp = features.find(item => item.type === 'jump');
+  const guide = guided ? {
+    manual: 0,
+    stops: [
+      ...(ramp ? [{ at: ramp.distance - 7, type: 'jump' }] : []),
+      { at: 6 * SPACING - STAR_APPROACH, type: 'turn' },
+      { at: FINISH - 52, type: 'turbo' },
+    ],
+  } : null;
   return {
+    guide, action: null,
     distance: 0, lane: 0, target: 0, boost: 0, score: 0,
     features: [...features].sort((a, b) => a.distance - b.distance),
     event: null, reaction: null, jump: 0, airTime: 0, magnet: 0, turbo: 0,
@@ -35,7 +46,48 @@ export function place(race) {
 }
 
 export function steer(race, lane) {
+  if (race.action || !Number.isFinite(lane)) return;
+  if (race.guide) race.guide.manual = 1.25;
   race.target = Math.max(-1, Math.min(1, Math.round(lane)));
+}
+
+// Stop the entire simulation, including rivals and power-up timers. Only a
+// deliberate button press starts it again. A child can take as long as needed.
+function guideCar(race, dt) {
+  const { guide } = race;
+  const star = race.stars[0];
+  const stop = guide.stops[0];
+  if (stop && race.distance >= stop.at) {
+    guide.stops.shift();
+    race.action = stop.type;
+    if (stop.type === 'turn') {
+      const delta = star.lane - race.lane;
+      race.action = Math.abs(delta) < .45 ? 'magnet' : delta > 0 ? 'right' : 'left';
+    }
+    return;
+  }
+  guide.manual = Math.max(0, guide.manual - dt);
+  if (guide.manual) return;
+  if (star && star.distance - race.distance <= STAR_APPROACH) {
+    race.target = star.lane;
+    return;
+  }
+  const item = race.features[0];
+  if (item?.lane == null || item.distance <= race.distance) return;
+  if (star && item.distance > star.distance) return;
+  if (stop?.type === 'turn' && item.distance > stop.at) return;
+  race.target = item.lane;
+}
+
+export function performAction(race) {
+  if (!race.action) return false;
+  // The ramp launches the car as it reaches the lip, just after the click.
+  if (race.action === 'turbo') race.turbo = 2.6;
+  if (race.action === 'magnet') race.magnet = 3.5;
+  if (race.action === 'left' || race.action === 'right') race.target = race.stars[0].lane;
+  race.guide.manual = 0;
+  race.action = null;
+  return true;
 }
 
 function updateFeatures(race, dt) {
@@ -74,12 +126,17 @@ function updateFeatures(race, dt) {
 
 /** Advance the simulation. Return true once for each star the child collects. */
 export function advance(race, dt) {
+  if (race.action || race.distance >= FINISH) return false;
   race.event = null;
-  if (race.distance >= FINISH) return false;
+  if (race.guide) guideCar(race, dt);
+  if (race.action) return false;
   const travel = dt * 11 + Math.min(dt, race.boost) * 6 + Math.min(dt, race.turbo) * 4;
   race.distance = Math.min(FINISH, race.distance + travel);
   race.boost = Math.max(0, race.boost - dt);
-  race.lane += (race.target - race.lane) * (1 - Math.exp(-10 * dt));
+  // Let the automatic driver drift towards the next lane. An arrow press
+  // still moves the car quickly enough for a last moment star pickup.
+  const response = race.guide && !race.guide.manual ? 5.5 : 10;
+  race.lane += (race.target - race.lane) * (1 - Math.exp(-response * dt));
   updateFeatures(race, dt);
 
   // Leave space for the player to overtake. The rivals never block a lane.
